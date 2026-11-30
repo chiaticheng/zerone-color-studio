@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>ZERONE Color Studio | 2D Customizer</title>
+  <meta name="description" content="ZERONE Color Studio — 客製化按鍵鑰匙圈、姓名吊牌 2D 分層即時配色工具，即時預覽並輸出配色圖片與文字規格。">
+  <meta name="theme-color" content="#FF7700">
+  <link rel="icon" type="image/png" href="assets/zerone-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/studio.css">
+</head>
+<body>
+  <!-- Top Studio Header -->
+  <header class="studio-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <div class="brand-mark brand-logo-wrap">
+          <img src="assets/zerone-logo.png" alt="ZERONE Logo" class="brand-logo-img">
+        </div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1>ZERONE Color Studio</h1>
+            <span id="catalog-mode-badge" class="demo-badge" title="Color catalog status">
+              PANCHROMA MATTE PLA
+            </span>
+          </div>
+          <p class="brand-sub">應變萬象 • 創意成形 · 客製化配色預覽工具</p>
+        </div>
+      </div>
+
+      <button type="button" id="open-setup-btn" class="setup-trigger-btn" aria-label="後臺管理登入">
+        <svg id="setup-lock-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+        <span id="setup-btn-label" class="setup-btn-label">後臺管理</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Honest Demo Notice Strip -->
+  <div id="demo-notice-bar" class="demo-notice-bar">
+    <div class="demo-notice-inner">
+      <span class="notice-dot"></span>
+      <span>
+        <strong>Working Demo:</strong> Showing sample 2D layered illustrations &amp; sample color swatches (not final production catalog).
+        <button type="button" id="notice-setup-link" class="inline-link-btn">Replace assets / edit swatches</button>
+      </span>
+    </div>
+  </div>
+
+  <!-- Main Mobile-First Studio Workspace -->
+  <main class="studio-main">
+    <!-- Step 1: Select Style (先選款式) -->
+    <section class="product-switcher-wrap" aria-label="Step 1: Select Style">
+      <div class="style-step-header">
+        <span class="step-pill">Step 1 · 先選款式</span>
+        <span class="style-step-hint">請先選擇想要的客製款式，再輸入英文名稱與分件配色</span>
+      </div>
+      <div class="product-switcher" id="product-switcher">
+        <button type="button" class="product-tab active" data-product="style1">
+          <span class="product-tab-icon style-thumb" aria-hidden="true">
+            <svg viewBox="0 0 64 56" width="52" height="46" fill="none">
+              <!-- Bubble Nameplate -->
+              <rect x="6" y="4" width="52" height="20" rx="10" fill="#FFFFFF" stroke="#D8CFC2" stroke-width="1.8"/>
+              <circle cx="13" cy="14" r="2.6" fill="#222328"/>
+              <rect x="20" y="10" width="30" height="8" rx="4" fill="#F7D117"/>
+              <!-- Single Initial Button -->
+              <rect x="17" y="34" width="6" height="10" rx="3" fill="#7838D4"/>
+              <rect x="21" y="28" width="24" height="24" rx="5" fill="#7838D4"/>
+              <rect x="24.5" y="31.5" width="17" height="17" rx="4" fill="#84D2F6" stroke="#18181D" stroke-width="1.4"/>
+              <path d="M34.5 36v5.5a2.5 2.5 0 0 1-5 0" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="product-tab-text">
+            <span class="style-num-badge">款式一</span>
+            <strong>字首按鍵 + 名牌款</strong>
+            <small>圖一款式・立體名牌 ＋ 單顆字首按鍵</small>
+          </span>
+        </button>
+
+        <button type="button" class="product-tab" data-product="style2">
+          <span class="product-tab-icon style-thumb" aria-hidden="true">
+            <svg viewBox="0 0 64 56" width="52" height="46" fill="none">
+              <!-- Connected Full-Name Buttons Row -->
+              <rect x="2" y="23" width="5" height="10" rx="2.5" fill="#DEC884"/>
+              <rect x="6" y="17" width="18" height="22" rx="4" fill="#DEC884"/>
+              <rect x="8.5" y="19.5" width="13" height="17" rx="3" fill="#FFFFFF" stroke="#18181D" stroke-width="1.2"/>
+              <circle cx="15" cy="28" r="2.5" fill="#FF7700"/>
+
+              <rect x="24" y="25" width="3" height="6" fill="#C9B068"/>
+              <rect x="26" y="17" width="18" height="22" rx="4" fill="#DEC884"/>
+              <rect x="28.5" y="19.5" width="13" height="17" rx="3" fill="#FFFFFF" stroke="#18181D" stroke-width="1.2"/>
+              <circle cx="35" cy="28" r="2.5" fill="#FF7700"/>
+
+              <rect x="44" y="25" width="3" height="6" fill="#C9B068"/>
+              <rect x="46" y="17" width="16" height="22" rx="4" fill="#DEC884"/>
+              <rect x="48.5" y="19.5" width="11" height="17" rx="3" fill="#FFFFFF" stroke="#18181D" stroke-width="1.2"/>
+              <circle cx="54" cy="28" r="2.5" fill="#FF7700"/>
+            </svg>
+          </span>
+          <span class="product-tab-text">
+            <span class="style-num-badge">款式二</span>
+            <strong>全名按鍵款</strong>
+            <small>圖二款式・全名多顆連排按鍵</small>
+          </span>
+        </button>
+      </div>
+    </section>
+
+    <div class="studio-grid">
+      <!-- Left / Top Column: Live 2D Preview Stage -->
+      <section class="preview-column" aria-label="Live 2D product preview">
+        <div class="preview-card">
+          <div class="preview-toolbar">
+            <div class="preview-actions-left">
+              <button type="button" id="randomize-btn" class="mini-tool-btn" title="Randomize colors">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line><polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line><line x1="4" y1="4" x2="9" y2="9"></line></svg>
+                <span>隨機配色</span>
+              </button>
+              <button type="button" id="reset-product-btn" class="mini-tool-btn" title="Reset colors & text">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+                <span>重設</span>
+              </button>
+            </div>
+
+            <div class="backdrop-switcher" role="group" aria-label="Preview backdrop">
+              <button type="button" class="bg-dot active" data-bg="ivory" title="Warm Studio Ivory" aria-label="Ivory backdrop"></button>
+              <button type="button" class="bg-dot" data-bg="white" title="Pure White" aria-label="White backdrop"></button>
+              <button type="button" class="bg-dot" data-bg="dark" title="Dark Obsidian Desk" aria-label="Dark backdrop"></button>
+            </div>
+          </div>
+
+          <div id="preview-stage" class="preview-stage bg-ivory">
+            <canvas id="product-preview-canvas" width="1000" height="1000" aria-label="2D product preview canvas"></canvas>
+            <div id="preview-loading" class="preview-loading hidden">Rendering...</div>
+          </div>
+
+          <div class="preview-footer-meta">
+            <span id="preview-product-label" class="preview-meta-title">款式一 · 字首按鍵 + 名牌款</span>
+            <span id="preview-asset-tag" class="preview-meta-tag">即時 2D 立體預覽</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right / Bottom Column: Customization Controls & Export -->
+      <section class="controls-column">
+        <!-- Step 2: Personalized English Name / Text -->
+        <div class="studio-card">
+          <div class="card-head">
+            <div>
+              <span class="step-pill">Step 2 · 客製文字</span>
+              <h2>Personalized Name <span class="zh-sub">輸入英文名稱</span></h2>
+            </div>
+            <span id="text-counter" class="char-counter">6 / 12</span>
+          </div>
+
+          <div class="text-input-wrap">
+            <input
+              type="text"
+              id="custom-text-input"
+              class="custom-text-input"
+              maxlength="12"
+              placeholder="e.g. Justin"
+              autocomplete="off"
+              autocapitalize="words"
+              spellcheck="false"
+            >
+            <button type="button" id="clear-text-btn" class="clear-input-btn" aria-label="Clear text" title="Clear text">✕</button>
+          </div>
+          <div id="text-derived-info" class="text-derived-info"></div>
+          <p id="text-helper" class="field-hint">輸入英文名字（如 Justin）</p>
+          <p id="text-warning" class="field-warning hidden"></p>
+        </div>
+
+        <!-- Step 3: Component Layer Tabs & Numbered Color Swatches -->
+        <div class="studio-card">
+          <div class="card-head">
+            <div>
+              <span class="step-pill">Step 3 · 分件配色</span>
+              <h2>Component Colors <span class="zh-sub">分件配色選擇</span></h2>
+            </div>
+            <span id="swatch-catalog-tag" class="catalog-chip">Sample Swatches</span>
+          </div>
+
+          <!-- Style-Specific Component Pills -->
+          <div id="component-tabs" class="component-tabs" role="tablist" aria-label="Product components"></div>
+
+          <!-- Active Component Banner + Contrast Check -->
+          <div id="active-component-bar" class="active-component-bar"></div>
+          <div id="contrast-warning" class="contrast-warning hidden"></div>
+
+          <!-- Numbered Swatches Grid -->
+          <div id="swatch-grid" class="swatch-grid" role="radiogroup" aria-label="Color swatches"></div>
+        </div>
+
+        <!-- Step 4: Specification & Client-Side PNG Export -->
+        <div class="studio-card export-card">
+          <div class="card-head">
+            <div>
+              <span class="step-pill">Step 4 · 規格輸出</span>
+              <h2>Specification &amp; Download <span class="zh-sub">規格確認與輸出</span></h2>
+            </div>
+          </div>
+
+          <!-- Visual Spec Table -->
+          <div id="spec-summary-list" class="spec-summary-list"></div>
+
+          <!-- Plaintext Spec Preview -->
+          <div class="spec-text-box-wrap">
+            <div class="spec-text-header">
+              <span>Copyable Order Specification · 文字規格內容</span>
+            </div>
+            <pre id="spec-plaintext" class="spec-plaintext" aria-live="polite"></pre>
+          </div>
+
+          <!-- Primary Export & Copy Actions -->
+          <div class="export-actions">
+            <button type="button" id="download-png-btn" class="btn-primary-action">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+              <span>Download Preview PNG</span>
+            </button>
+
+            <button type="button" id="copy-spec-btn" class="btn-secondary-action">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+              <span>Copy Specification</span>
+            </button>
+          </div>
+
+          <div class="secondary-export-row">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="include-spec-checkbox" checked>
+              <span>Include color spec card in PNG (含色票規格卡)</span>
+            </label>
+
+            <button type="button" id="copy-share-link-btn" class="share-link-btn">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+              <span>Copy Shareable Design URL</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="studio-footer">
+    <p><strong>ZERONE Color Studio</strong> · 應變萬象 • 創意成形</p>
+    <p class="footer-sub">2D Layered Color Preview · Client-side PNG &amp; Spec Export</p>
+  </footer>
+
+  <!-- Toast Notification -->
+  <div id="studio-toast" class="studio-toast" role="status" aria-live="polite"></div>
+
+  <!-- Admin Login Modal (Protects Studio Setup from Consumers) -->
+  <div id="admin-login-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="admin-login-title">
+    <div class="modal-panel admin-login-panel">
+      <div class="modal-header">
+        <div class="admin-login-head">
+          <img src="assets/zerone-logo.png" alt="ZERONE Logo" class="admin-login-logo">
+          <div>
+            <h2 id="admin-login-title">後臺管理登入 · Admin Login</h2>
+            <p>僅限工作人員管理色票與款式設定，一般消費者請關閉此視窗繼續配色。</p>
+          </div>
+        </div>
+        <button type="button" id="close-login-btn" class="modal-close-btn" aria-label="關閉登入視窗">✕</button>
+      </div>
+
+      <form id="admin-login-form" class="admin-login-form" autocomplete="off">
+        <div class="admin-field">
+          <label for="admin-username-input">管理員帳號 (Username)</label>
+          <input type="text" id="admin-username-input" required placeholder="請輸入管理員帳號" autocomplete="username">
+        </div>
+        <div class="admin-field">
+          <label for="admin-password-input">管理員密碼 (Password)</label>
+          <input type="password" id="admin-password-input" required placeholder="請輸入管理員密碼" autocomplete="current-password">
+        </div>
+        <p id="admin-login-error" class="admin-login-error hidden"></p>
+        <div class="admin-login-actions">
+          <button type="button" id="cancel-login-btn" class="btn-small-secondary">取消</button>
+          <button type="submit" id="submit-login-btn" class="btn-small-primary">登入後臺</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Studio Setup Modal (Admin Only: Edit Swatch Catalog & Style Settings) -->
+  <div id="setup-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="setup-modal-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <h2 id="setup-modal-title">後臺管理設定 · Studio Setup</h2>
+          <p>管理色票編號、名稱與色碼，以及客製款式字數限制與後臺密碼。</p>
+        </div>
+        <button type="button" id="close-setup-btn" class="modal-close-btn" aria-label="Close setup">✕</button>
+      </div>
+
+      <div class="modal-tabs" role="tablist">
+        <button type="button" class="modal-tab active" data-modal-tab="swatches">Color Swatches 色票</button>
+        <button type="button" class="modal-tab" data-modal-tab="assets">Layer PNGs 分層圖檔</button>
+        <button type="button" class="modal-tab" data-modal-tab="export">Save &amp; Docs 匯出說明</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Catalog Mode Banner inside Setup -->
+        <div class="catalog-mode-box">
+          <div>
+            <strong>Catalog Label Mode</strong>
+            <p>Keep Sample Mode enabled until you replace the demo illustrations and swatches with real production data.</p>
+          </div>
+          <select id="catalog-mode-select" class="select-input">
+            <option value="sample">Sample Demo Mode (範例展示)</option>
+            <option value="production">Production Catalog Mode (正式色票)</option>
+          </select>
+        </div>
+
+        <!-- Tab 1: Swatch Editor -->
+        <div id="tab-swatches" class="modal-tab-pane active">
+          <div class="pane-toolbar">
+            <span class="pane-hint">Edit #Code, English Name, Chinese Name, and Hex Color:</span>
+            <button type="button" id="add-swatch-btn" class="btn-small-primary">+ Add Swatch</button>
+          </div>
+          <div id="swatch-editor-list" class="swatch-editor-list"></div>
+
+          <div class="bulk-import-box">
+            <label for="bulk-swatch-input"><strong>Quick Bulk Import (CSV lines or JSON)</strong></label>
+            <p class="pane-hint">Format per line: <code>01, Obsidian Black, 黑曜石黑, #222328</code></p>
+            <textarea id="bulk-swatch-input" rows="4" placeholder="01, Obsidian Black, 黑曜石黑, #222328&#10;02, Workshop Orange, 工坊活力橘, #FF7700"></textarea>
+            <div class="bulk-import-actions">
+              <button type="button" id="apply-bulk-swatches-btn" class="btn-small-secondary">Replace Swatches from Text</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Style Layout & Layer Info -->
+        <div id="tab-assets" class="modal-tab-pane">
+          <div class="asset-product-switch">
+            <button type="button" class="asset-prod-btn active" data-asset-product="style1">款式一：字首按鍵 + 名牌款</button>
+            <button type="button" class="asset-prod-btn" data-asset-product="style2">款式二：全名按鍵款</button>
+          </div>
+          <div id="asset-editor-list" class="asset-editor-list"></div>
+          <div id="text-placement-editor" class="text-placement-editor"></div>
+        </div>
+
+        <!-- Tab 3: Config Export, Admin Password & Docs -->
+        <div id="tab-export" class="modal-tab-pane">
+          <div class="docs-card">
+            <h3>變更後臺管理員帳密 (Admin Credentials)</h3>
+            <p class="pane-hint" style="margin-bottom:10px;">修改後會以 SHA-256 雜湊儲存於本機設定（也可匯出 <code>studio-config.json</code> 備份）。</p>
+            <div class="admin-creds-grid">
+              <div class="placement-field">
+                <label for="new-admin-username">管理員帳號</label>
+                <input type="text" id="new-admin-username" placeholder="zerone">
+              </div>
+              <div class="placement-field">
+                <label for="new-admin-password">新管理員密碼</label>
+                <input type="password" id="new-admin-password" placeholder="輸入新密碼（至少 4 碼）">
+              </div>
+            </div>
+            <div style="margin-top:10px;">
+              <button type="button" id="save-admin-creds-btn" class="btn-small-primary">更新後臺帳密</button>
+            </div>
+          </div>
+
+          <div class="docs-card" style="margin-top:12px;">
+            <h3>設定匯出與重設 (Export &amp; Reset)</h3>
+            <ol>
+              <li>正式色票與設定可直接透過上方頁籤調整，並可匯出 <code>studio-config.json</code> 備份。</li>
+              <li>若要永久套用至所有新訪客，請將更新後之設定同步寫入 <code>js/studio-config.js</code>。</li>
+            </ol>
+            <div class="docs-actions">
+              <button type="button" id="export-config-json-btn" class="btn-small-primary">下載 studio-config.json</button>
+              <button type="button" id="reset-all-config-btn" class="btn-small-danger">重設為預設值</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="admin-logout-btn" class="btn-small-danger">登出並鎖定後臺</button>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span class="modal-save-note">變更即時套用並儲存於此瀏覽器</span>
+          <button type="button" id="done-setup-btn" class="btn-small-primary">完成</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/sample-layers-data.js"></script>
+  <script src="js/studio-config.js"></script>
+  <script src="js/layer-renderer.js"></script>
+  <script src="js/studio-app.js"></script>
+</body>
+</html>

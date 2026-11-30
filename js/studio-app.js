@@ -1,0 +1,1149 @@
+/**
+ * ZERONE Color Studio - Application Controller
+ */
+
+(function (global) {
+  'use strict';
+
+  const STORAGE_KEY = 'zerone_color_studio_config_v3';
+
+  function deepClone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function sanitizeHex(val) {
+    let clean = String(val || '').trim();
+    if (!clean.startsWith('#')) clean = '#' + clean;
+    if (/^#[0-9a-fA-F]{6}$/.test(clean)) return clean.toUpperCase();
+    if (/^#[0-9a-fA-F]{3}$/.test(clean)) {
+      return ('#' + clean[1] + clean[1] + clean[2] + clean[2] + clean[3] + clean[3]).toUpperCase();
+    }
+    return null;
+  }
+
+  function hexToRgb(hex) {
+    const clean = (sanitizeHex(hex) || '#FFFFFF').slice(1);
+    const num = parseInt(clean, 16);
+    return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+  }
+
+  function isLowContrast(hexA, hexB) {
+    const a = hexToRgb(hexA);
+    const b = hexToRgb(hexB);
+    const dist = Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
+    return dist < 42;
+  }
+
+  function loadSavedConfig() {
+    const base = deepClone(global.ZERONE_DEFAULT_CONFIG);
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return base;
+      const saved = JSON.parse(raw);
+      if (!saved || typeof saved !== 'object') return base;
+
+      if (saved.catalogMode === 'production' || saved.catalogMode === 'sample') {
+        base.catalogMode = saved.catalogMode;
+      }
+      if (Array.isArray(saved.swatches) && saved.swatches.length > 0) {
+        base.swatches = saved.swatches;
+      }
+      if (saved.products) {
+        for (const pid of Object.keys(base.products)) {
+          const sp = saved.products[pid];
+          if (!sp) continue;
+          if (sp.textConfig) {
+            Object.assign(base.products[pid].textConfig, sp.textConfig);
+          }
+          if (Array.isArray(sp.layers)) {
+            base.products[pid].layers.forEach((layer) => {
+              const savedLayer = sp.layers.find((l) => l.id === layer.id);
+              if (savedLayer) {
+                if (savedLayer.tintMode) layer.tintMode = savedLayer.tintMode;
+                if (savedLayer.customDataUrl) layer.customDataUrl = savedLayer.customDataUrl;
+              }
+            });
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('Could not load saved studio config, using defaults:', err);
+    }
+    return base;
+  }
+
+  function saveConfig(config) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+      return true;
+    } catch (err) {
+      console.warn('localStorage save failed (likely large image size):', err);
+      return false;
+    }
+  }
+
+  // Application State
+  const config = loadSavedConfig();
+  const productIds = Object.keys(config.products);
+  const defaultProductId = productIds[0] || 'style1';
+
+  const state = {
+    activeProductId: defaultProductId,
+    activeLayerByProduct: {},
+    selections: {},
+    textByProduct: {},
+    setupAssetProduct: defaultProductId,
+    renderToken: 0
+  };
+
+  function initDefaultSelections(productId) {
+    const prod = config.products[productId];
+    if (!prod) return;
+    const fallbackCode = config.swatches[0]?.code || '01';
+    state.selections[productId] = state.selections[productId] || {};
+    prod.layers.forEach((layer) => {
+      const valid = config.swatches.some((s) => s.code === layer.defaultColorCode);
+      state.selections[productId][layer.id] = valid ? layer.defaultColorCode : fallbackCode;
+    });
+  }
+
+  productIds.forEach((pid) => {
+    const prod = config.products[pid];
+    const ordered = [...prod.layers].sort((a, b) => (a.controlOrder || 99) - (b.controlOrder || 99));
+    state.activeLayerByProduct[pid] = ordered[0]?.id || prod.layers[0]?.id;
+    state.textByProduct[pid] = prod.textConfig.defaultText || '';
+    initDefaultSelections(pid);
+  });
+
+  // Parse URL query state if opened via a shared link (?p=style1&t=Justin&c=...)
+  function applyUrlParams() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const p = params.get('p');
+      if (p && config.products[p]) {
+        state.activeProductId = p;
+      }
+      const targetProd = state.activeProductId;
+      const t = params.get('t');
+      if (t !== null) {
+        const maxLen = config.products[targetProd].textConfig.maxLength || 12;
+        state.textByProduct[targetProd] = t.slice(0, maxLen);
+      }
+      const c = params.get('c');
+      if (c) {
+        c.split(',').forEach((pair) => {
+          const [layerId, code] = pair.split(':');
+          if (layerId && code && state.selections[targetProd].hasOwnProperty(layerId)) {
+            if (config.swatches.some((s) => s.code === code)) {
+              state.selections[targetProd][layerId] = code;
+            }
+          }
+        });
+      }
+    } catch (err) {
+      // Ignore malformed query strings
+    }
+  }
+  applyUrlParams();
+
+  // DOM References
+  const els = {
+    catalogModeBadge: document.getElementById('catalog-mode-badge'),
+    demoNoticeBar: document.getElementById('demo-notice-bar'),
+    previewAssetTag: document.getElementById('preview-asset-tag'),
+    swatchCatalogTag: document.getElementById('swatch-catalog-tag'),
+    productTabs: document.querySelectorAll('.product-tab'),
+    previewStage: document.getElementById('preview-stage'),
+    previewCanvas: document.getElementById('product-preview-canvas'),
+    previewLoading: document.getElementById('preview-loading'),
+    previewProductLabel: document.getElementById('preview-product-label'),
+    bgDots: document.querySelectorAll('.bg-dot'),
+    randomizeBtn: document.getElementById('randomize-btn'),
+    resetProductBtn: document.getElementById('reset-product-btn'),
+    textInput: document.getElementById('custom-text-input'),
+    clearTextBtn: document.getElementById('clear-text-btn'),
+    textCounter: document.getElementById('text-counter'),
+    textDerivedInfo: document.getElementById('text-derived-info'),
+    textHelper: document.getElementById('text-helper'),
+    textWarning: document.getElementById('text-warning'),
+    componentTabs: document.getElementById('component-tabs'),
+    activeComponentBar: document.getElementById('active-component-bar'),
+    contrastWarning: document.getElementById('contrast-warning'),
+    swatchGrid: document.getElementById('swatch-grid'),
+    specSummaryList: document.getElementById('spec-summary-list'),
+    specPlaintext: document.getElementById('spec-plaintext'),
+    downloadPngBtn: document.getElementById('download-png-btn'),
+    copySpecBtn: document.getElementById('copy-spec-btn'),
+    includeSpecCheckbox: document.getElementById('include-spec-checkbox'),
+    copyShareLinkBtn: document.getElementById('copy-share-link-btn'),
+    toast: document.getElementById('studio-toast'),
+    // Setup modal
+    openSetupBtn: document.getElementById('open-setup-btn'),
+    noticeSetupLink: document.getElementById('notice-setup-link'),
+    loginModal: document.getElementById('admin-login-modal'),
+    loginForm: document.getElementById('admin-login-form'),
+    loginUsername: document.getElementById('admin-username-input'),
+    loginPassword: document.getElementById('admin-password-input'),
+    loginError: document.getElementById('admin-login-error'),
+    closeLoginBtn: document.getElementById('close-login-btn'),
+    cancelLoginBtn: document.getElementById('cancel-login-btn'),
+    logoutBtn: document.getElementById('admin-logout-btn'),
+    setupModal: document.getElementById('setup-modal'),
+    closeSetupBtn: document.getElementById('close-setup-btn'),
+    doneSetupBtn: document.getElementById('done-setup-btn'),
+    modalTabs: document.querySelectorAll('.modal-tab'),
+    modalPanes: document.querySelectorAll('.modal-tab-pane'),
+    catalogModeSelect: document.getElementById('catalog-mode-select'),
+    swatchEditorList: document.getElementById('swatch-editor-list'),
+    addSwatchBtn: document.getElementById('add-swatch-btn'),
+    bulkSwatchInput: document.getElementById('bulk-swatch-input'),
+    applyBulkSwatchesBtn: document.getElementById('apply-bulk-swatches-btn'),
+    assetProdBtns: document.querySelectorAll('.asset-prod-btn'),
+    assetEditorList: document.getElementById('asset-editor-list'),
+    textPlacementEditor: document.getElementById('text-placement-editor'),
+    exportConfigJsonBtn: document.getElementById('export-config-json-btn'),
+    resetAllConfigBtn: document.getElementById('reset-all-config-btn')
+  };
+
+  let toastTimer = null;
+  function showToast(msg) {
+    els.toast.textContent = msg;
+    els.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      els.toast.classList.remove('show');
+    }, 2400);
+  }
+
+  function getSwatchesByCode() {
+    const map = {};
+    config.swatches.forEach((s) => {
+      map[s.code] = s;
+    });
+    return map;
+  }
+
+  function getActiveProduct() {
+    return config.products[state.activeProductId];
+  }
+
+  function getOrderedControlLayers(product) {
+    return [...product.layers].sort((a, b) => (a.controlOrder || 99) - (b.controlOrder || 99));
+  }
+
+  function hasCustomAssets(product) {
+    return product.layers.some((l) => Boolean(l.customDataUrl));
+  }
+
+  function updateCatalogLabels() {
+    const isProd = config.catalogMode === 'production';
+    const prod = getActiveProduct();
+    const customImgUsed = hasCustomAssets(prod);
+
+    if (isProd) {
+      els.catalogModeBadge.textContent = config.catalogTitle || 'PANCHROMA MATTE PLA';
+      els.catalogModeBadge.classList.add('production');
+      els.demoNoticeBar.classList.add('hidden');
+      els.swatchCatalogTag.textContent = `${config.catalogTitle || 'PANCHROMA MATTE PLA'} (${config.swatches.length}色)`;
+    } else {
+      els.catalogModeBadge.textContent = 'DEMO · Sample Assets';
+      els.catalogModeBadge.classList.remove('production');
+      els.demoNoticeBar.classList.remove('hidden');
+      els.swatchCatalogTag.textContent = 'Sample Swatches (Demo)';
+    }
+
+    els.previewAssetTag.textContent = prod.isProcedural
+      ? '即時 2D 立體預覽'
+      : (customImgUsed ? 'Custom 2D Layers' : 'Sample 2D Layers');
+    els.catalogModeSelect.value = config.catalogMode;
+  }
+
+  function renderProductSwitcher() {
+    els.productTabs.forEach((btn) => {
+      const isActive = btn.dataset.product === state.activeProductId;
+      btn.classList.toggle('active', isActive);
+    });
+    const prod = getActiveProduct();
+    const prefix = prod.styleNumber ? `${prod.styleNumber} · ` : '';
+    els.previewProductLabel.textContent = `${prefix}${prod.nameZh} (${prod.name})`;
+  }
+
+  function renderTextInput() {
+    const prod = getActiveProduct();
+    const tc = prod.textConfig;
+    const val = state.textByProduct[prod.id] ?? '';
+
+    els.textInput.maxLength = tc.maxLength;
+    els.textInput.placeholder = tc.placeholder;
+    els.textInput.setAttribute('autocapitalize', tc.uppercaseOnly ? 'characters' : 'words');
+    if (els.textInput.value !== val) {
+      els.textInput.value = val;
+    }
+    els.textCounter.textContent = `${val.length} / ${tc.maxLength}`;
+    els.textHelper.textContent = tc.hint;
+
+    if (els.textDerivedInfo) {
+      const clean = val.trim();
+      if (prod.renderType === 'style1') {
+        const displayName = clean || tc.defaultText;
+        const initialChar = displayName.replace(/\s+/g, '').charAt(0).toUpperCase() || 'J';
+        els.textDerivedInfo.innerHTML = `
+          <span class="derived-chip">名牌文字：<strong>${displayName}</strong></span>
+          <span class="derived-chip">按鍵字首：<strong>${initialChar}</strong></span>
+        `;
+      } else if (prod.renderType === 'style2') {
+        const letters = (clean || tc.defaultText).replace(/\s+/g, '').toUpperCase().split('');
+        els.textDerivedInfo.innerHTML = `
+          <span class="derived-chip">共 <strong>${letters.length}</strong> 顆連排按鍵：<strong>${letters.join(' · ')}</strong></span>
+        `;
+      } else {
+        els.textDerivedInfo.innerHTML = '';
+      }
+    }
+
+    const hasNonAscii = /[^\x20-\x7E]/.test(val);
+    if (hasNonAscii) {
+      els.textWarning.textContent = '提示：建議使用英文字母或數字，3D 立體成型效果最佳。';
+      els.textWarning.classList.remove('hidden');
+    } else {
+      els.textWarning.classList.add('hidden');
+    }
+  }
+
+  function renderComponentTabs() {
+    const prod = getActiveProduct();
+    const swatchesByCode = getSwatchesByCode();
+    const ordered = getOrderedControlLayers(prod);
+    const activeLayerId = state.activeLayerByProduct[prod.id];
+
+    els.componentTabs.innerHTML = '';
+    ordered.forEach((layer) => {
+      const code = state.selections[prod.id][layer.id];
+      const swatch = swatchesByCode[code] || config.swatches[0];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'component-pill' + (layer.id === activeLayerId ? ' active' : '');
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('aria-selected', layer.id === activeLayerId ? 'true' : 'false');
+      btn.innerHTML = `
+        <span class="pill-swatch-dot" style="background:${swatch ? swatch.hex : '#ccc'}"></span>
+        <span>${layer.label} <span style="opacity:0.78;font-weight:500;">${layer.labelZh}</span></span>
+        <span class="pill-code">#${swatch ? swatch.code : '--'}</span>
+      `;
+      btn.addEventListener('click', () => {
+        state.activeLayerByProduct[prod.id] = layer.id;
+        renderComponentTabs();
+        renderActiveComponentBar();
+        renderSwatchGrid();
+      });
+      els.componentTabs.appendChild(btn);
+    });
+  }
+
+  function renderActiveComponentBar() {
+    const prod = getActiveProduct();
+    const swatchesByCode = getSwatchesByCode();
+    const activeLayerId = state.activeLayerByProduct[prod.id];
+    const activeLayer = prod.layers.find((l) => l.id === activeLayerId) || prod.layers[0];
+    const code = state.selections[prod.id][activeLayer.id];
+    const swatch = swatchesByCode[code] || config.swatches[0];
+
+    els.activeComponentBar.innerHTML = `
+      <span class="active-comp-left">Editing: ${activeLayer.label} (${activeLayer.labelZh})</span>
+      <span class="active-comp-right">
+        <span class="active-comp-chip" style="background:${swatch ? swatch.hex : '#ccc'}"></span>
+        <span>#${swatch ? swatch.code : '--'} ${swatch ? swatch.name : ''}</span>
+      </span>
+    `;
+
+    // Contrast warning check
+    let warningMsg = '';
+    if (Array.isArray(prod.contrastPairs)) {
+      for (const pair of prod.contrastPairs) {
+        const fgSwatch = swatchesByCode[state.selections[prod.id][pair.fg]];
+        const bgSwatch = swatchesByCode[state.selections[prod.id][pair.bg]];
+        if (fgSwatch && bgSwatch && isLowContrast(fgSwatch.hex, bgSwatch.hex)) {
+          warningMsg = `Contrast tip: ${pair.label} colors (#${fgSwatch.code} & #${bgSwatch.code}) are very similar — text may be hard to read.`;
+          break;
+        }
+      }
+    }
+    if (warningMsg) {
+      els.contrastWarning.textContent = warningMsg;
+      els.contrastWarning.classList.remove('hidden');
+    } else {
+      els.contrastWarning.classList.add('hidden');
+    }
+  }
+
+  function renderSwatchGrid() {
+    const prod = getActiveProduct();
+    const activeLayerId = state.activeLayerByProduct[prod.id];
+    const currentCode = state.selections[prod.id][activeLayerId];
+
+    els.swatchGrid.innerHTML = '';
+    config.swatches.forEach((swatch) => {
+      const isSelected = swatch.code === currentCode;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'swatch-tile' + (isSelected ? ' selected' : '');
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-checked', isSelected ? 'true' : 'false');
+      btn.innerHTML = `
+        <span class="swatch-check" aria-hidden="true">✓</span>
+        <div class="swatch-top-row">
+          <span class="swatch-circle" style="background:${swatch.hex}"></span>
+          <span class="swatch-code">#${swatch.code}</span>
+        </div>
+        <span class="swatch-name">${swatch.name}</span>
+        ${swatch.nameZh ? `<span class="swatch-name-zh">${swatch.nameZh}</span>` : ''}
+      `;
+      btn.addEventListener('click', () => {
+        state.selections[prod.id][activeLayerId] = swatch.code;
+        renderComponentTabs();
+        renderActiveComponentBar();
+        renderSwatchGrid();
+        renderSpecification();
+        schedulePreviewRender();
+      });
+      els.swatchGrid.appendChild(btn);
+    });
+  }
+
+  function buildPlaintextSpec() {
+    const prod = getActiveProduct();
+    const swatchesByCode = getSwatchesByCode();
+    const ordered = getOrderedControlLayers(prod);
+    const enteredText = (state.textByProduct[prod.id] || '').trim() || '(None)';
+    const paletteTag = config.catalogMode === 'production'
+      ? 'Color Specification'
+      : 'Color Specification (Sample Swatches Demo)';
+
+    const styleTitle = prod.styleNumber ? `${prod.styleNumber}：${prod.nameZh} (${prod.name})` : `${prod.name} (${prod.nameZh})`;
+    const lines = [
+      `[ZERONE Color Studio]`,
+      `款式 Style: ${styleTitle}`,
+      `客製名稱 Name: ${enteredText}`
+    ];
+
+    if (prod.renderType === 'style1' && enteredText !== '(None)') {
+      const initChar = enteredText.replace(/\s+/g, '').charAt(0).toUpperCase();
+      lines.push(`按鍵字首 Initial: ${initChar}`);
+    } else if (prod.renderType === 'style2' && enteredText !== '(None)') {
+      const letters = enteredText.replace(/\s+/g, '').toUpperCase();
+      lines.push(`按鍵顆數 Keys: ${letters.length} 顆 (${letters.split('').join('-')})`);
+    }
+
+    lines.push(`--- ${paletteTag} ---`);
+
+    ordered.forEach((layer) => {
+      const code = state.selections[prod.id][layer.id];
+      const sw = swatchesByCode[code] || { code, name: 'Unknown', nameZh: '' };
+      const zhPart = sw.nameZh ? ` (${sw.nameZh})` : '';
+      lines.push(`• ${layer.labelZh} (${layer.label}): #${sw.code} ${sw.name}${zhPart}`);
+    });
+
+    return lines.join('\n');
+  }
+
+  function renderSpecification() {
+    const prod = getActiveProduct();
+    const swatchesByCode = getSwatchesByCode();
+    const ordered = getOrderedControlLayers(prod);
+
+    els.specSummaryList.innerHTML = '';
+    ordered.forEach((layer) => {
+      const code = state.selections[prod.id][layer.id];
+      const sw = swatchesByCode[code] || { code, name: 'Unknown', nameZh: '', hex: '#ccc' };
+      const row = document.createElement('div');
+      row.className = 'spec-row';
+      row.innerHTML = `
+        <span class="spec-dot" style="background:${sw.hex}"></span>
+        <div class="spec-row-info">
+          <div class="spec-row-part">${layer.label} · ${layer.labelZh}</div>
+          <div class="spec-row-val">#${sw.code} ${sw.name} ${sw.nameZh || ''}</div>
+        </div>
+      `;
+      els.specSummaryList.appendChild(row);
+    });
+
+    els.specPlaintext.textContent = buildPlaintextSpec();
+  }
+
+  async function schedulePreviewRender() {
+    const token = ++state.renderToken;
+    const prod = getActiveProduct();
+    const swatchesByCode = getSwatchesByCode();
+    const text = state.textByProduct[prod.id] || '';
+
+    els.previewLoading.classList.remove('hidden');
+    try {
+      await global.ZeroneLayerRenderer.renderProductToCanvas(els.previewCanvas, {
+        product: prod,
+        selections: state.selections[prod.id],
+        text,
+        swatchesByCode,
+        size: 1000,
+        clear: true
+      });
+    } catch (err) {
+      console.error('Preview render error:', err);
+      showToast('Error rendering preview layer');
+    } finally {
+      if (token === state.renderToken) {
+        els.previewLoading.classList.add('hidden');
+      }
+    }
+  }
+
+  function renderAll() {
+    updateCatalogLabels();
+    renderProductSwitcher();
+    renderTextInput();
+    renderComponentTabs();
+    renderActiveComponentBar();
+    renderSwatchGrid();
+    renderSpecification();
+    schedulePreviewRender();
+  }
+
+  // Clipboard Helper with fallback
+  async function copyToClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (e) {
+        // Fallback below
+      }
+    }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch (e) {
+      ok = false;
+    }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  function buildShareableUrl() {
+    const prod = getActiveProduct();
+    const url = new URL(window.location.href);
+    url.searchParams.set('p', prod.id);
+    url.searchParams.set('t', state.textByProduct[prod.id] || '');
+    const colorPairs = prod.layers.map((l) => `${l.id}:${state.selections[prod.id][l.id]}`).join(',');
+    url.searchParams.set('c', colorPairs);
+    return url.toString();
+  }
+
+  // Event Bindings: Customer Flow
+  els.productTabs.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pid = btn.dataset.product;
+      if (pid && config.products[pid] && pid !== state.activeProductId) {
+        state.activeProductId = pid;
+        renderAll();
+      }
+    });
+  });
+
+  els.bgDots.forEach((dot) => {
+    dot.addEventListener('click', () => {
+      els.bgDots.forEach((d) => d.classList.remove('active'));
+      dot.classList.add('active');
+      els.previewStage.className = `preview-stage bg-${dot.dataset.bg}`;
+    });
+  });
+
+  els.textInput.addEventListener('input', () => {
+    const prod = getActiveProduct();
+    state.textByProduct[prod.id] = els.textInput.value.slice(0, prod.textConfig.maxLength);
+    renderTextInput();
+    renderSpecification();
+    schedulePreviewRender();
+  });
+
+  els.clearTextBtn.addEventListener('click', () => {
+    const prod = getActiveProduct();
+    state.textByProduct[prod.id] = '';
+    els.textInput.focus();
+    renderTextInput();
+    renderSpecification();
+    schedulePreviewRender();
+  });
+
+  els.randomizeBtn.addEventListener('click', () => {
+    const prod = getActiveProduct();
+    const swatches = config.swatches;
+    if (swatches.length < 2) return;
+    prod.layers.forEach((layer) => {
+      const rand = swatches[Math.floor(Math.random() * swatches.length)];
+      state.selections[prod.id][layer.id] = rand.code;
+    });
+    // Ensure text contrasts with its immediate background
+    if (Array.isArray(prod.contrastPairs)) {
+      prod.contrastPairs.forEach((pair) => {
+        const bgCode = state.selections[prod.id][pair.bg];
+        const bgSw = swatches.find((s) => s.code === bgCode);
+        const fgSw = swatches.find((s) => s.code === state.selections[prod.id][pair.fg]);
+        if (bgSw && fgSw && isLowContrast(fgSw.hex, bgSw.hex)) {
+          const alt = swatches.find((s) => !isLowContrast(s.hex, bgSw.hex));
+          if (alt) state.selections[prod.id][pair.fg] = alt.code;
+        }
+      });
+    }
+    renderComponentTabs();
+    renderActiveComponentBar();
+    renderSwatchGrid();
+    renderSpecification();
+    schedulePreviewRender();
+    showToast('Randomized color palette!');
+  });
+
+  els.resetProductBtn.addEventListener('click', () => {
+    const prod = getActiveProduct();
+    initDefaultSelections(prod.id);
+    state.textByProduct[prod.id] = prod.textConfig.defaultText;
+    renderAll();
+    showToast('Reset to default design');
+  });
+
+  els.copySpecBtn.addEventListener('click', async () => {
+    const ok = await copyToClipboard(buildPlaintextSpec());
+    showToast(ok ? 'Specification copied! 已複製規格文字' : 'Please select and copy the text box');
+  });
+
+  els.copyShareLinkBtn.addEventListener('click', async () => {
+    const shareUrl = buildShareableUrl();
+    const ok = await copyToClipboard(shareUrl);
+    showToast(ok ? 'Shareable design link copied! 已複製分享連結' : 'Could not copy link');
+  });
+
+  els.downloadPngBtn.addEventListener('click', async () => {
+    const prod = getActiveProduct();
+    const swatchesByCode = getSwatchesByCode();
+    const text = state.textByProduct[prod.id] || '';
+    const includeSpecCard = els.includeSpecCheckbox.checked;
+
+    els.downloadPngBtn.disabled = true;
+    try {
+      const exportCanvas = await global.ZeroneLayerRenderer.generateExportCanvas({
+        product: prod,
+        selections: state.selections[prod.id],
+        text,
+        swatchesByCode,
+        catalogMode: config.catalogMode,
+        includeSpecCard
+      });
+
+      const safeText = (text.trim() || 'custom').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const filename = `zerone-${prod.id}-${safeText}.png`;
+
+      const triggerDownload = (url) => {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      };
+
+      if (exportCanvas.toBlob) {
+        exportCanvas.toBlob((blob) => {
+          if (blob) {
+            const blobUrl = URL.createObjectURL(blob);
+            triggerDownload(blobUrl);
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
+          } else {
+            triggerDownload(exportCanvas.toDataURL('image/png'));
+          }
+          showToast('PNG downloaded! 已下載配色圖檔');
+        }, 'image/png');
+      } else {
+        triggerDownload(exportCanvas.toDataURL('image/png'));
+        showToast('PNG downloaded! 已下載配色圖檔');
+      }
+    } catch (err) {
+      console.error('PNG export failed:', err);
+      showToast('Failed to generate PNG');
+    } finally {
+      els.downloadPngBtn.disabled = false;
+    }
+  });
+
+  // ==========================================
+  // Studio Setup Modal (Swatch & Asset Config)
+  // ==========================================
+
+  let setupUnlocked = false;
+
+  function showLoginModal() {
+    els.loginError.classList.add('hidden');
+    els.loginError.textContent = '';
+    els.loginPassword.value = '';
+    els.loginModal.classList.remove('hidden');
+    els.loginUsername.focus();
+  }
+
+  function closeLoginModal() {
+    els.loginModal.classList.add('hidden');
+  }
+
+  async function sha256Hex(value) {
+    if (!global.crypto?.subtle) throw new Error('Secure crypto API unavailable');
+    const bytes = new TextEncoder().encode(value);
+    const digest = await global.crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function openSetupModal() {
+    if (!setupUnlocked) {
+      showLoginModal();
+      return;
+    }
+    renderSwatchEditor();
+    renderAssetEditor();
+    els.setupModal.classList.remove('hidden');
+  }
+
+  function closeSetupModal() {
+    els.setupModal.classList.add('hidden');
+  }
+
+  els.openSetupBtn.addEventListener('click', showLoginModal);
+  els.noticeSetupLink.addEventListener('click', showLoginModal);
+  els.closeLoginBtn.addEventListener('click', closeLoginModal);
+  els.cancelLoginBtn.addEventListener('click', closeLoginModal);
+  els.loginModal.addEventListener('click', (e) => {
+    if (e.target === els.loginModal) closeLoginModal();
+  });
+  els.loginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const expected = config.adminAuth;
+    try {
+      const enteredHash = await sha256Hex(els.loginPassword.value);
+      if (els.loginUsername.value.trim() !== expected.username || enteredHash !== expected.passwordHash) {
+        throw new Error('Invalid credentials');
+      }
+      setupUnlocked = true;
+      closeLoginModal();
+      openSetupModal();
+    } catch (err) {
+      els.loginError.textContent = err.message === 'Secure crypto API unavailable'
+        ? '此瀏覽器環境無法安全驗證，請透過 localhost 或 HTTPS 開啟。'
+        : '帳號或密碼錯誤，請再試一次。';
+      els.loginError.classList.remove('hidden');
+      els.loginPassword.select();
+    }
+  });
+  els.logoutBtn.addEventListener('click', () => {
+    setupUnlocked = false;
+    closeSetupModal();
+    showToast('已登出並鎖定後臺');
+  });
+  els.closeSetupBtn.addEventListener('click', closeSetupModal);
+  els.doneSetupBtn.addEventListener('click', closeSetupModal);
+  els.setupModal.addEventListener('click', (e) => {
+    if (e.target === els.setupModal) closeSetupModal();
+  });
+
+  els.modalTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const target = tab.dataset.modalTab;
+      els.modalTabs.forEach((t) => t.classList.toggle('active', t === tab));
+      els.modalPanes.forEach((pane) => pane.classList.toggle('active', pane.id === `tab-${target}`));
+    });
+  });
+
+  els.catalogModeSelect.addEventListener('change', () => {
+    config.catalogMode = els.catalogModeSelect.value;
+    saveConfig(config);
+    updateCatalogLabels();
+    renderSpecification();
+    showToast(`Switched to ${config.catalogMode === 'production' ? 'Production' : 'Sample Demo'} mode`);
+  });
+
+  function ensureValidSelections() {
+    const validCodes = new Set(config.swatches.map((s) => s.code));
+    const fallback = config.swatches[0]?.code || '01';
+    for (const pid of Object.keys(state.selections)) {
+      for (const lid of Object.keys(state.selections[pid])) {
+        if (!validCodes.has(state.selections[pid][lid])) {
+          state.selections[pid][lid] = fallback;
+        }
+      }
+    }
+  }
+
+  function commitSwatchChanges() {
+    ensureValidSelections();
+    saveConfig(config);
+    renderComponentTabs();
+    renderActiveComponentBar();
+    renderSwatchGrid();
+    renderSpecification();
+    schedulePreviewRender();
+  }
+
+  function renderSwatchEditor() {
+    els.swatchEditorList.innerHTML = '';
+    config.swatches.forEach((sw, idx) => {
+      const row = document.createElement('div');
+      row.className = 'swatch-editor-row';
+      row.innerHTML = `
+        <input type="text" class="sw-code" value="${sw.code}" title="Color Number" placeholder="01">
+        <input type="text" class="sw-name" value="${sw.name}" title="English Name" placeholder="English Name">
+        <input type="text" class="sw-zh swatch-edit-zh" value="${sw.nameZh || ''}" title="Chinese Name" placeholder="中文名稱">
+        <input type="color" class="sw-picker" value="${sanitizeHex(sw.hex) || '#FFFFFF'}" title="Pick color">
+        <input type="text" class="sw-hex" value="${sw.hex}" title="Hex Value" placeholder="#FF7700">
+        <button type="button" class="row-del-btn" title="Remove swatch">✕</button>
+      `;
+
+      const codeIn = row.querySelector('.sw-code');
+      const nameIn = row.querySelector('.sw-name');
+      const zhIn = row.querySelector('.sw-zh');
+      const pickerIn = row.querySelector('.sw-picker');
+      const hexIn = row.querySelector('.sw-hex');
+      const delBtn = row.querySelector('.row-del-btn');
+
+      codeIn.addEventListener('input', () => {
+        const oldCode = sw.code;
+        const newCode = codeIn.value.trim() || String(idx + 1).padStart(2, '0');
+        sw.code = newCode;
+        // Update active selections using oldCode
+        for (const pid of Object.keys(state.selections)) {
+          for (const lid of Object.keys(state.selections[pid])) {
+            if (state.selections[pid][lid] === oldCode) state.selections[pid][lid] = newCode;
+          }
+        }
+        commitSwatchChanges();
+      });
+
+      nameIn.addEventListener('input', () => {
+        sw.name = nameIn.value;
+        commitSwatchChanges();
+      });
+
+      zhIn.addEventListener('input', () => {
+        sw.nameZh = zhIn.value;
+        commitSwatchChanges();
+      });
+
+      pickerIn.addEventListener('input', () => {
+        sw.hex = pickerIn.value.toUpperCase();
+        hexIn.value = sw.hex;
+        commitSwatchChanges();
+      });
+
+      hexIn.addEventListener('change', () => {
+        const valid = sanitizeHex(hexIn.value);
+        if (valid) {
+          sw.hex = valid;
+          hexIn.value = valid;
+          pickerIn.value = valid;
+          commitSwatchChanges();
+        } else {
+          hexIn.value = sw.hex;
+        }
+      });
+
+      delBtn.addEventListener('click', () => {
+        if (config.swatches.length <= 1) {
+          showToast('Keep at least 1 color swatch');
+          return;
+        }
+        config.swatches.splice(idx, 1);
+        renderSwatchEditor();
+        commitSwatchChanges();
+      });
+
+      els.swatchEditorList.appendChild(row);
+    });
+  }
+
+  els.addSwatchBtn.addEventListener('click', () => {
+    const nextNum = String(config.swatches.length + 1).padStart(2, '0');
+    config.swatches.push({
+      code: nextNum,
+      name: `Color ${nextNum}`,
+      nameZh: '',
+      hex: '#FF7700'
+    });
+    renderSwatchEditor();
+    commitSwatchChanges();
+  });
+
+  els.applyBulkSwatchesBtn.addEventListener('click', () => {
+    const raw = els.bulkSwatchInput.value.trim();
+    if (!raw) {
+      showToast('Paste CSV lines or JSON array first');
+      return;
+    }
+    let parsed = [];
+    try {
+      if (raw.startsWith('[')) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          parsed = arr
+            .filter((item) => item && item.code && sanitizeHex(item.hex))
+            .map((item) => ({
+              code: String(item.code).trim(),
+              name: String(item.name || item.code).trim(),
+              nameZh: String(item.nameZh || '').trim(),
+              hex: sanitizeHex(item.hex)
+            }));
+        }
+      } else {
+        const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        lines.forEach((line) => {
+          const parts = line.split(',').map((p) => p.trim());
+          if (parts.length >= 3) {
+            const hexCandidate = parts.find((p) => /^#?[0-9a-fA-F]{3,6}$/.test(p) && p !== parts[0]);
+            const hex = sanitizeHex(hexCandidate || parts[parts.length - 1]);
+            if (hex) {
+              const code = parts[0];
+              const name = parts[1] || code;
+              const nameZh = parts.length >= 4 ? parts[2] : '';
+              parsed.push({ code, name, nameZh, hex });
+            }
+          }
+        });
+      }
+    } catch (err) {
+      showToast('Could not parse swatches — check format');
+      return;
+    }
+
+    if (parsed.length === 0) {
+      showToast('No valid swatches found in input');
+      return;
+    }
+
+    config.swatches = parsed;
+    renderSwatchEditor();
+    commitSwatchChanges();
+    showToast(`Imported ${parsed.length} swatches!`);
+  });
+
+  // Asset Replacer Tab
+  els.assetProdBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.setupAssetProduct = btn.dataset.assetProduct;
+      els.assetProdBtns.forEach((b) => b.classList.toggle('active', b === btn));
+      renderAssetEditor();
+    });
+  });
+
+  function renderAssetEditor() {
+    const prod = config.products[state.setupAssetProduct];
+    if (!prod) return;
+    els.assetEditorList.innerHTML = '';
+
+    if (prod.isProcedural) {
+      const info = document.createElement('div');
+      info.className = 'docs-card';
+      info.innerHTML = `
+        <h3>${prod.styleNumber || ''} ${prod.nameZh} (${prod.name})</h3>
+        <p style="font-size:0.84rem;color:var(--text-muted);margin-bottom:10px;">
+          此款式採用動態 2D 幾何立體繪製，會依據客人輸入的英文名稱自動生成外框輪廓與按鍵顆數，包含以下可配色分件：
+        </p>
+        <ul style="padding-left:18px;font-size:0.84rem;display:grid;gap:4px;">
+          ${prod.layers.map((l) => `<li><strong>${l.labelZh}</strong> (${l.label})</li>`).join('')}
+        </ul>
+      `;
+      els.assetEditorList.appendChild(info);
+
+      const tc = prod.textConfig;
+      els.textPlacementEditor.innerHTML = `
+        <h4>Text Limit (${prod.styleNumber || prod.name})</h4>
+        <div class="placement-grid">
+          <div class="placement-field">
+            <label>Max Chars (最大字數)</label>
+            <input type="number" data-tfield="maxLength" value="${tc.maxLength}" min="1" max="20">
+          </div>
+          <div class="placement-field">
+            <label>Default Name (預設示範名稱)</label>
+            <input type="text" data-tfield="defaultText" value="${tc.defaultText}">
+          </div>
+        </div>
+      `;
+      els.textPlacementEditor.querySelectorAll('input').forEach((inp) => {
+        inp.addEventListener('change', () => {
+          const field = inp.dataset.tfield;
+          if (field === 'maxLength') {
+            const num = parseInt(inp.value, 10);
+            if (!Number.isNaN(num) && num > 0) {
+              tc.maxLength = num;
+              saveConfig(config);
+              renderTextInput();
+              schedulePreviewRender();
+            }
+          } else if (field === 'defaultText') {
+            tc.defaultText = inp.value;
+            saveConfig(config);
+          }
+        });
+      });
+      return;
+    }
+
+    prod.layers.filter((l) => !l.isTextLayer).forEach((layer) => {
+      const thumbSrc = layer.customDataUrl ||
+        (window.location.protocol === 'file:' && global.ZERONE_SAMPLE_LAYER_FALLBACKS?.[layer.fallbackKey]) ||
+        layer.asset;
+
+      const row = document.createElement('div');
+      row.className = 'asset-row';
+      row.innerHTML = `
+        <div class="asset-row-left">
+          <img class="asset-thumb" src="${thumbSrc}" alt="${layer.label}">
+          <div>
+            <div style="font-weight:700;font-size:0.85rem;">${layer.label} (${layer.labelZh})</div>
+            <div style="font-size:0.72rem;color:var(--text-muted);">
+              ${layer.customDataUrl ? 'Custom uploaded PNG active' : `Sample: ${layer.asset}`}
+            </div>
+          </div>
+        </div>
+        <div class="asset-row-actions">
+          <select class="select-input layer-tint-select" title="Recoloring Mode">
+            <option value="multiply" ${layer.tintMode === 'multiply' ? 'selected' : ''}>Multiply (Shaded)</option>
+            <option value="silhouette" ${layer.tintMode === 'silhouette' ? 'selected' : ''}>Silhouette (Flat)</option>
+            <option value="original" ${layer.tintMode === 'original' ? 'selected' : ''}>Original (No Tint)</option>
+          </select>
+          <label class="upload-label-btn">
+            Upload PNG
+            <input type="file" accept="image/png,image/webp,image/svg+xml">
+          </label>
+          ${layer.customDataUrl ? '<button type="button" class="btn-small-danger reset-layer-btn">Reset</button>' : ''}
+        </div>
+      `;
+
+      const tintSel = row.querySelector('.layer-tint-select');
+      const fileIn = row.querySelector('input[type="file"]');
+      const resetBtn = row.querySelector('.reset-layer-btn');
+
+      tintSel.addEventListener('change', () => {
+        layer.tintMode = tintSel.value;
+        global.ZeroneLayerRenderer.clearTintedCache();
+        saveConfig(config);
+        schedulePreviewRender();
+      });
+
+      fileIn.addEventListener('change', () => {
+        const file = fileIn.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          layer.customDataUrl = reader.result;
+          global.ZeroneLayerRenderer.clearTintedCache();
+          const savedOk = saveConfig(config);
+          renderAssetEditor();
+          updateCatalogLabels();
+          schedulePreviewRender();
+          showToast(savedOk ? `Updated ${layer.label} layer!` : `Updated ${layer.label} (session only — file too large for localStorage)`);
+        };
+        reader.readAsDataURL(file);
+      });
+
+      if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+          delete layer.customDataUrl;
+          global.ZeroneLayerRenderer.clearTintedCache();
+          saveConfig(config);
+          renderAssetEditor();
+          updateCatalogLabels();
+          schedulePreviewRender();
+          showToast(`Restored sample ${layer.label} layer`);
+        });
+      }
+
+      els.assetEditorList.appendChild(row);
+    });
+
+    // Text placement adjustment controls
+    const tc = prod.textConfig;
+    els.textPlacementEditor.innerHTML = `
+      <h4>Text Placement &amp; Bounds (${prod.name}, 1000×1000 canvas)</h4>
+      <div class="placement-grid">
+        <div class="placement-field">
+          <label>Center X</label>
+          <input type="number" data-tfield="centerX" value="${tc.centerX}">
+        </div>
+        <div class="placement-field">
+          <label>Center Y</label>
+          <input type="number" data-tfield="centerY" value="${tc.centerY}">
+        </div>
+        <div class="placement-field">
+          <label>Max Width</label>
+          <input type="number" data-tfield="maxWidth" value="${tc.maxWidth}">
+        </div>
+        <div class="placement-field">
+          <label>Font Size</label>
+          <input type="number" data-tfield="baseFontSize" value="${tc.baseFontSize}">
+        </div>
+        <div class="placement-field">
+          <label>Max Chars</label>
+          <input type="number" data-tfield="maxLength" value="${tc.maxLength}">
+        </div>
+      </div>
+    `;
+
+    els.textPlacementEditor.querySelectorAll('input').forEach((inp) => {
+      inp.addEventListener('change', () => {
+        const field = inp.dataset.tfield;
+        const num = parseInt(inp.value, 10);
+        if (!Number.isNaN(num) && num > 0) {
+          tc[field] = num;
+          saveConfig(config);
+          renderTextInput();
+          schedulePreviewRender();
+        }
+      });
+    });
+  }
+
+  // Export config JSON & Reset All
+  els.exportConfigJsonBtn.addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'studio-config.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    showToast('Exported studio-config.json');
+  });
+
+  els.resetAllConfigBtn.addEventListener('click', () => {
+    localStorage.removeItem(STORAGE_KEY);
+    const fresh = deepClone(global.ZERONE_DEFAULT_CONFIG);
+    Object.assign(config, fresh);
+    global.ZeroneLayerRenderer.clearTintedCache();
+    Object.keys(config.products).forEach((pid) => {
+      initDefaultSelections(pid);
+      state.textByProduct[pid] = config.products[pid].textConfig.defaultText || '';
+    });
+    renderSwatchEditor();
+    renderAssetEditor();
+    renderAll();
+    showToast('Reset all settings to sample defaults');
+  });
+
+  // Initial Boot (also re-render once web fonts like Fredoka finish loading)
+  renderAll();
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      schedulePreviewRender();
+    });
+  }
+})(window);
