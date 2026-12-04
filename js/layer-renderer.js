@@ -958,6 +958,12 @@
       ctx.fillText(labelStr.slice(0, 26), x + 78, y + 54);
     });
 
+    // Product disclaimer appears above the brand footer on exported spec cards.
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#736E67';
+    ctx.font = "500 18px 'Outfit', 'Noto Sans TC', sans-serif";
+    ctx.fillText('渲染圖為示意圖，顏色、字型與外型以實際商品為主。', W / 2, H - 118);
+
     // Footer Note
     ctx.textAlign = 'center';
     ctx.fillStyle = '#736E67';
