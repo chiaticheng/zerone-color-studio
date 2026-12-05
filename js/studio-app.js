@@ -6,6 +6,7 @@
   'use strict';
 
   const STORAGE_KEY = 'zerone_color_studio_config_v3';
+  let setupDraftActive = false;
 
   function deepClone(obj) {
     return JSON.parse(JSON.stringify(obj));
@@ -72,7 +73,7 @@
     return base;
   }
 
-  function saveConfig(config) {
+  function persistConfig(config) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
       return true;
@@ -80,6 +81,11 @@
       console.warn('localStorage save failed (likely large image size):', err);
       return false;
     }
+  }
+
+  function saveConfig(config) {
+    if (setupDraftActive) return true;
+    return persistConfig(config);
   }
 
   // Application State
@@ -109,8 +115,8 @@
 
   productIds.forEach((pid) => {
     const prod = config.products[pid];
-    const ordered = [...prod.layers].sort((a, b) => (a.controlOrder || 99) - (b.controlOrder || 99));
-    state.activeLayerByProduct[pid] = ordered[0]?.id || prod.layers[0]?.id;
+    const editableLayers = getEditableControlLayers(prod);
+    state.activeLayerByProduct[pid] = editableLayers[0]?.id || prod.layers[0]?.id;
     state.textByProduct[pid] = prod.textConfig.defaultText || '';
     initDefaultSelections(pid);
   });
@@ -231,6 +237,24 @@
     return [...product.layers].sort((a, b) => (a.controlOrder || 99) - (b.controlOrder || 99));
   }
 
+  function getEditableControlLayers(product) {
+    return getOrderedControlLayers(product).filter((layer) => !layer.fixedHex);
+  }
+
+  function getLayerSwatch(product, layer) {
+    if (layer.fixedHex) {
+      return {
+        code: '',
+        name: layer.fixedName || '固定色',
+        nameZh: '',
+        hex: layer.fixedHex,
+        fixed: true
+      };
+    }
+    const code = state.selections[product.id][layer.id];
+    return getSwatchesByCode()[code] || config.swatches[0];
+  }
+
   function hasCustomAssets(product) {
     return product.layers.some((l) => Boolean(l.customDataUrl));
   }
@@ -313,7 +337,7 @@
   function renderComponentTabs() {
     const prod = getActiveProduct();
     const swatchesByCode = getSwatchesByCode();
-    const ordered = getOrderedControlLayers(prod);
+    const ordered = getEditableControlLayers(prod);
     const activeLayerId = state.activeLayerByProduct[prod.id];
 
     els.componentTabs.innerHTML = '';
@@ -342,17 +366,16 @@
 
   function renderActiveComponentBar() {
     const prod = getActiveProduct();
-    const swatchesByCode = getSwatchesByCode();
     const activeLayerId = state.activeLayerByProduct[prod.id];
-    const activeLayer = prod.layers.find((l) => l.id === activeLayerId) || prod.layers[0];
-    const code = state.selections[prod.id][activeLayer.id];
-    const swatch = swatchesByCode[code] || config.swatches[0];
+    const editableLayers = getEditableControlLayers(prod);
+    const activeLayer = editableLayers.find((l) => l.id === activeLayerId) || editableLayers[0] || prod.layers[0];
+    const swatch = getLayerSwatch(prod, activeLayer);
 
     els.activeComponentBar.innerHTML = `
       <span class="active-comp-left">Editing: ${activeLayer.label} (${activeLayer.labelZh})</span>
       <span class="active-comp-right">
         <span class="active-comp-chip" style="background:${swatch ? swatch.hex : '#ccc'}"></span>
-        <span>#${swatch ? swatch.code : '--'} ${swatch ? swatch.name : ''}</span>
+        <span>${swatch.fixed ? `${swatch.name} ${swatch.hex}` : `#${swatch.code} ${swatch.name}`}</span>
       </span>
     `;
 
@@ -360,10 +383,14 @@
     let warningMsg = '';
     if (Array.isArray(prod.contrastPairs)) {
       for (const pair of prod.contrastPairs) {
-        const fgSwatch = swatchesByCode[state.selections[prod.id][pair.fg]];
-        const bgSwatch = swatchesByCode[state.selections[prod.id][pair.bg]];
+        const fgLayer = prod.layers.find((layer) => layer.id === pair.fg);
+        const bgLayer = prod.layers.find((layer) => layer.id === pair.bg);
+        const fgSwatch = fgLayer && getLayerSwatch(prod, fgLayer);
+        const bgSwatch = bgLayer && getLayerSwatch(prod, bgLayer);
         if (fgSwatch && bgSwatch && isLowContrast(fgSwatch.hex, bgSwatch.hex)) {
-          warningMsg = `Contrast tip: ${pair.label} colors (#${fgSwatch.code} & #${bgSwatch.code}) are very similar — text may be hard to read.`;
+          const fgLabel = fgSwatch.fixed ? fgSwatch.name : `#${fgSwatch.code}`;
+          const bgLabel = bgSwatch.fixed ? bgSwatch.name : `#${bgSwatch.code}`;
+          warningMsg = `Contrast tip: ${pair.label} colors (${fgLabel} & ${bgLabel}) are very similar — text may be hard to read.`;
           break;
         }
       }
@@ -412,7 +439,6 @@
 
   function buildPlaintextSpec() {
     const prod = getActiveProduct();
-    const swatchesByCode = getSwatchesByCode();
     const ordered = getOrderedControlLayers(prod);
     const enteredText = (state.textByProduct[prod.id] || '').trim() || '(None)';
     const paletteTag = config.catalogMode === 'production'
@@ -437,8 +463,12 @@
     lines.push(`--- ${paletteTag} ---`);
 
     ordered.forEach((layer) => {
+      if (layer.fixedHex) {
+        lines.push(`• ${layer.labelZh} (${layer.label}): ${layer.fixedName || '固定白色'} ${layer.fixedHex}`);
+        return;
+      }
       const code = state.selections[prod.id][layer.id];
-      const sw = swatchesByCode[code] || { code, name: 'Unknown', nameZh: '' };
+      const sw = getSwatchesByCode()[code] || { code, name: 'Unknown', nameZh: '' };
       const zhPart = sw.nameZh ? ` (${sw.nameZh})` : '';
       lines.push(`• ${layer.labelZh} (${layer.label}): #${sw.code} ${sw.name}${zhPart}`);
     });
@@ -454,14 +484,16 @@
     els.specSummaryList.innerHTML = '';
     ordered.forEach((layer) => {
       const code = state.selections[prod.id][layer.id];
-      const sw = swatchesByCode[code] || { code, name: 'Unknown', nameZh: '', hex: '#ccc' };
+      const sw = layer.fixedHex
+        ? { code: '', name: layer.fixedName || '固定白色', nameZh: '', hex: layer.fixedHex, fixed: true }
+        : (swatchesByCode[code] || { code, name: 'Unknown', nameZh: '', hex: '#ccc' });
       const row = document.createElement('div');
       row.className = 'spec-row';
       row.innerHTML = `
         <span class="spec-dot" style="background:${sw.hex}"></span>
         <div class="spec-row-info">
           <div class="spec-row-part">${layer.label} · ${layer.labelZh}</div>
-          <div class="spec-row-val">#${sw.code} ${sw.name} ${sw.nameZh || ''}</div>
+          <div class="spec-row-val">${sw.fixed ? `${sw.name} ${sw.hex}` : `#${sw.code} ${sw.name} ${sw.nameZh || ''}`}</div>
         </div>
       `;
       els.specSummaryList.appendChild(row);
@@ -585,15 +617,17 @@
     const swatches = config.swatches;
     if (swatches.length < 2) return;
     prod.layers.forEach((layer) => {
+      if (layer.fixedHex) return;
       const rand = swatches[Math.floor(Math.random() * swatches.length)];
       state.selections[prod.id][layer.id] = rand.code;
     });
     // Ensure text contrasts with its immediate background
     if (Array.isArray(prod.contrastPairs)) {
       prod.contrastPairs.forEach((pair) => {
-        const bgCode = state.selections[prod.id][pair.bg];
-        const bgSw = swatches.find((s) => s.code === bgCode);
-        const fgSw = swatches.find((s) => s.code === state.selections[prod.id][pair.fg]);
+        const bgLayer = prod.layers.find((layer) => layer.id === pair.bg);
+        const fgLayer = prod.layers.find((layer) => layer.id === pair.fg);
+        const bgSw = bgLayer && getLayerSwatch(prod, bgLayer);
+        const fgSw = fgLayer && getLayerSwatch(prod, fgLayer);
         if (bgSw && fgSw && isLowContrast(fgSw.hex, bgSw.hex)) {
           const alt = swatches.find((s) => !isLowContrast(s.hex, bgSw.hex));
           if (alt) state.selections[prod.id][pair.fg] = alt.code;
@@ -684,6 +718,7 @@
   // ==========================================
 
   let setupUnlocked = false;
+  let setupSnapshot = null;
 
   function showLoginModal() {
     els.loginError.classList.add('hidden');
@@ -709,13 +744,43 @@
       showLoginModal();
       return;
     }
+    setupSnapshot = {
+      config: deepClone(config),
+      state: deepClone(state)
+    };
+    setupDraftActive = true;
     renderSwatchEditor();
     renderAssetEditor();
     els.setupModal.classList.remove('hidden');
   }
 
+  function saveSetupDraft() {
+    if (!setupDraftActive) return;
+    if (!persistConfig(config)) {
+      showToast('儲存失敗，未儲存修改仍保留在視窗中');
+      return;
+    }
+    setupSnapshot = {
+      config: deepClone(config),
+      state: deepClone(state)
+    };
+    showToast('已儲存修改，後台保持開啟');
+  }
+
   function closeSetupModal() {
     els.setupModal.classList.add('hidden');
+    if (setupDraftActive && setupSnapshot) {
+      const latestRenderToken = state.renderToken;
+      Object.keys(config).forEach((key) => delete config[key]);
+      Object.assign(config, deepClone(setupSnapshot.config));
+      Object.assign(state, deepClone(setupSnapshot.state));
+      state.renderToken = Math.max(state.renderToken, latestRenderToken) + 1;
+      global.ZeroneLayerRenderer.clearTintedCache();
+      renderAll();
+    }
+    setupDraftActive = false;
+    setupSnapshot = null;
+    setupUnlocked = false;
   }
 
   els.openSetupBtn.addEventListener('click', showLoginModal);
@@ -745,15 +810,11 @@
     }
   });
   els.logoutBtn.addEventListener('click', () => {
-    setupUnlocked = false;
     closeSetupModal();
-    showToast('已登出並鎖定後臺');
+    showToast('未儲存修改已捨棄，已登出後台');
   });
   els.closeSetupBtn.addEventListener('click', closeSetupModal);
-  els.doneSetupBtn.addEventListener('click', closeSetupModal);
-  els.setupModal.addEventListener('click', (e) => {
-    if (e.target === els.setupModal) closeSetupModal();
-  });
+  els.doneSetupBtn.addEventListener('click', saveSetupDraft);
 
   els.modalTabs.forEach((tab) => {
     tab.addEventListener('click', () => {
@@ -791,6 +852,37 @@
     renderSwatchGrid();
     renderSpecification();
     schedulePreviewRender();
+  }
+
+  function renumberSwatchesAfterDelete(deletedCode) {
+    const newCodes = config.swatches.map((_, index) => String(index + 1).padStart(2, '0'));
+    const codeMap = new Map();
+    config.swatches.forEach((swatch, index) => {
+      codeMap.set(String(swatch.code), newCodes[index]);
+    });
+
+    Object.keys(state.selections).forEach((productId) => {
+      Object.keys(state.selections[productId]).forEach((layerId) => {
+        const currentCode = String(state.selections[productId][layerId]);
+        state.selections[productId][layerId] = currentCode === String(deletedCode)
+          ? newCodes[0]
+          : (codeMap.get(currentCode) || newCodes[0]);
+      });
+    });
+
+    Object.values(config.products).forEach((product) => {
+      product.layers.forEach((layer) => {
+        if (!layer.defaultColorCode) return;
+        const defaultCode = String(layer.defaultColorCode);
+        layer.defaultColorCode = defaultCode === String(deletedCode)
+          ? newCodes[0]
+          : (codeMap.get(defaultCode) || newCodes[0]);
+      });
+    });
+
+    config.swatches.forEach((swatch, index) => {
+      swatch.code = newCodes[index];
+    });
   }
 
   function renderSwatchEditor() {
@@ -860,7 +952,9 @@
           showToast('Keep at least 1 color swatch');
           return;
         }
+        const deletedCode = sw.code;
         config.swatches.splice(idx, 1);
+        renumberSwatchesAfterDelete(deletedCode);
         renderSwatchEditor();
         commitSwatchChanges();
       });
@@ -1125,7 +1219,6 @@
   });
 
   els.resetAllConfigBtn.addEventListener('click', () => {
-    localStorage.removeItem(STORAGE_KEY);
     const fresh = deepClone(global.ZERONE_DEFAULT_CONFIG);
     Object.assign(config, fresh);
     global.ZeroneLayerRenderer.clearTintedCache();

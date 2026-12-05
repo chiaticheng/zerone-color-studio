@@ -305,6 +305,62 @@
     return out;
   }
 
+  function fillEnclosedMaskHoles(maskCanvas, bounds) {
+    const x0 = Math.max(0, Math.floor(bounds.left));
+    const y0 = Math.max(0, Math.floor(bounds.top));
+    const x1 = Math.min(maskCanvas.width, Math.ceil(bounds.right));
+    const y1 = Math.min(maskCanvas.height, Math.ceil(bounds.bottom));
+    const width = x1 - x0;
+    const height = y1 - y0;
+    if (width <= 0 || height <= 0) return;
+
+    const ctx = maskCanvas.getContext('2d');
+    const image = ctx.getImageData(x0, y0, width, height);
+    const pixels = image.data;
+    const pixelCount = width * height;
+    const exterior = new Uint8Array(pixelCount);
+    const queue = new Int32Array(pixelCount);
+    let read = 0;
+    let write = 0;
+
+    const enqueueIfTransparent = (index) => {
+      if (!exterior[index] && pixels[index * 4 + 3] === 0) {
+        exterior[index] = 1;
+        queue[write++] = index;
+      }
+    };
+
+    for (let x = 0; x < width; x++) {
+      enqueueIfTransparent(x);
+      enqueueIfTransparent((height - 1) * width + x);
+    }
+    for (let y = 0; y < height; y++) {
+      enqueueIfTransparent(y * width);
+      enqueueIfTransparent(y * width + width - 1);
+    }
+
+    while (read < write) {
+      const index = queue[read++];
+      const x = index % width;
+      if (x > 0) enqueueIfTransparent(index - 1);
+      if (x + 1 < width) enqueueIfTransparent(index + 1);
+      if (index >= width) enqueueIfTransparent(index - width);
+      if (index + width < pixelCount) enqueueIfTransparent(index + width);
+    }
+
+    for (let index = 0; index < pixelCount; index++) {
+      if (!exterior[index] && pixels[index * 4 + 3] === 0) {
+        const offset = index * 4;
+        pixels[offset] = 0;
+        pixels[offset + 1] = 0;
+        pixels[offset + 2] = 0;
+        pixels[offset + 3] = 255;
+      }
+    }
+
+    ctx.putImageData(image, x0, y0);
+  }
+
   function drawRaised3DText(ctx, text, x, y, fontStr, textHex, depthPx) {
     const tone = getTonePalette(textHex);
     ctx.save();
@@ -538,6 +594,15 @@
     bctx.strokeText(clean, textX, textY);
     bctx.fillText(clean, textX, textY);
 
+    // Letter counters (for example the centers of O and Q) should show the
+    // nameplate material underneath, not transparent canvas through the plate.
+    fillEnclosedMaskHoles(maskCanvas, {
+      left: textX - textWidth / 2 - strokeW / 2 - 2,
+      right: textX + textWidth / 2 + strokeW / 2 + 2,
+      top: textY - fontSize * 0.85,
+      bottom: textY + fontSize * 0.85
+    });
+
     // Punch out transparent keyring eyelet hole
     bctx.globalCompositeOperation = 'destination-out';
     bctx.beginPath();
@@ -574,9 +639,10 @@
    * Renders Style 1: 字首按鍵 + 名牌款 (Bubble Nameplate on top + Initial Button Keychain below)
    */
   function renderStyle1(ctx, options) {
-    const { selections, text, swatchesByCode, size } = options;
+    const { product, selections, text, swatchesByCode, size } = options;
     const scale = size / 1000;
     const getHex = (id, def) => (swatchesByCode[selections[id]] ? swatchesByCode[selections[id]].hex : def);
+    const nameplateBase = product.layers.find((layer) => layer.id === 'nameplateBase');
 
     const cleanName = String(text || '').trim() || 'Justin';
     const firstChar = cleanName.replace(/\s+/g, '').charAt(0).toUpperCase() || 'J';
@@ -587,7 +653,7 @@
       cx: 500 * scale,
       cy: 256 * scale,
       maxTotalWidth: 910 * scale,
-      baseHex: getHex('nameplateBase', '#F1EDE2'),
+      baseHex: nameplateBase?.fixedHex || '#FFFFFF',
       textHex: getHex('nameplateText', '#FED41D'),
       canvasSize: size
     });
@@ -681,7 +747,7 @@
     }
 
     if (product.renderType === 'style1') {
-      renderStyle1(ctx, { selections, text, swatchesByCode, size });
+      renderStyle1(ctx, { product, selections, text, swatchesByCode, size });
       return;
     }
     if (product.renderType === 'style2') {
@@ -927,7 +993,9 @@
       const y = gridStartY + row * 96;
 
       const code = selections[layer.id] || layer.defaultColorCode;
-      const swatch = swatchesByCode[code] || { code, name: 'Custom', nameZh: '', hex: '#CCCCCC' };
+      const swatch = layer.fixedHex
+        ? { code: '', name: layer.fixedName || '固定白色', nameZh: '', hex: layer.fixedHex, fixed: true }
+        : (swatchesByCode[code] || { code, name: 'Custom', nameZh: '', hex: '#CCCCCC' });
 
       drawRoundedRect(ctx, x, y, colW, 80, 16);
       ctx.fillStyle = '#FAF7F2';
@@ -954,7 +1022,9 @@
       // Swatch code + name
       ctx.fillStyle = '#1E1E22';
       ctx.font = "800 22px 'Outfit', 'Noto Sans TC', sans-serif";
-      const labelStr = `#${swatch.code} ${swatch.name}${swatch.nameZh ? ' ' + swatch.nameZh : ''}`;
+      const labelStr = swatch.fixed
+        ? `${swatch.name} ${swatch.hex}`
+        : `#${swatch.code} ${swatch.name}${swatch.nameZh ? ' ' + swatch.nameZh : ''}`;
       ctx.fillText(labelStr.slice(0, 26), x + 78, y + 54);
     });
 
@@ -969,8 +1039,8 @@
     ctx.fillStyle = '#736E67';
     ctx.font = "500 18px 'Outfit', 'Noto Sans TC', sans-serif";
     const footerMsg = catalogMode === 'production'
-      ? 'ZERONE Color Studio · 應變萬象 • 創意成形'
-      : 'ZERONE Color Studio · Sample Demo Preview (Colors & illustrations for reference)';
+      ? 'ZERONE Color Studio · 零一工坊'
+      : 'ZERONE Color Studio · 零一工坊 · Sample Demo Preview (Colors & illustrations for reference)';
     ctx.fillText(footerMsg, W / 2, H - 84);
 
     return card;

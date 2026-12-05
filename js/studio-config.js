@@ -10,7 +10,7 @@
 
 window.ZERONE_DEFAULT_CONFIG = {
   appName: 'ZERONE Color Studio',
-  brandTagline: '應變萬象 • 創意成形',
+  brandTagline: '零一工坊',
   catalogMode: 'production',
   catalogTitle: 'PANCHROMA MATTE PLA',
   configVersion: 3,
@@ -76,6 +76,8 @@ window.ZERONE_DEFAULT_CONFIG = {
           id: 'nameplateBase',
           label: 'Nameplate Base',
           labelZh: '名牌底板',
+          fixedHex: '#FFFFFF',
+          fixedName: '固定白色',
           defaultColorCode: '03',
           controlOrder: 1
         },
