@@ -378,7 +378,7 @@
     const isEditingKeycap = activeLayerId === 'buttonCap';
     const keyColorMode = state.keyColorModeByProduct[prod.id] || 'uniform';
     if (els.keyColorHint) {
-      els.keyColorHint.classList.toggle('hidden', !showKeySelector);
+      els.keyColorHint.classList.remove('hidden');
       els.keyColorHint.textContent = keyColorMode === 'individual' && isEditingKeycap
         ? '個別選色：先選字母按鍵，再點選色票。備註：鍵帽文字統一為白色。'
         : '備註：鍵帽文字統一為白色。';
