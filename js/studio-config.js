@@ -91,15 +91,15 @@ window.ZERONE_DEFAULT_CONFIG = {
         },
         {
           id: 'buttonShell',
-          label: 'Button Shell',
-          labelZh: '按鍵外殼',
+          label: 'Base Color',
+          labelZh: '底座顏色',
           defaultColorCode: '15',
           controlOrder: 3
         },
         {
           id: 'buttonCap',
-          label: 'Button Keycap',
-          labelZh: '按鍵鍵帽',
+          label: 'Keycap Color',
+          labelZh: '鍵帽顏色',
           defaultColorCode: '25',
           controlOrder: 4
         },
@@ -108,6 +108,8 @@ window.ZERONE_DEFAULT_CONFIG = {
           label: 'Initial Text',
           labelZh: '字首文字',
           isTextLayer: true,
+          fixedHex: '#FFFFFF',
+          fixedName: '固定白色',
           defaultColorCode: '03',
           controlOrder: 5
         }
@@ -141,15 +143,15 @@ window.ZERONE_DEFAULT_CONFIG = {
       layers: [
         {
           id: 'buttonShell',
-          label: 'Button Shell',
-          labelZh: '按鍵外殼',
+          label: 'Base Color',
+          labelZh: '底座顏色',
           defaultColorCode: '23',
           controlOrder: 1
         },
         {
           id: 'buttonCap',
-          label: 'Button Keycap',
-          labelZh: '按鍵鍵帽',
+          label: 'Keycap Base',
+          labelZh: '鍵帽底色',
           defaultColorCode: '03',
           controlOrder: 2
         },
@@ -158,6 +160,8 @@ window.ZERONE_DEFAULT_CONFIG = {
           label: 'Button Text',
           labelZh: '按鍵文字',
           isTextLayer: true,
+          fixedHex: '#FFFFFF',
+          fixedName: '固定白色',
           defaultColorCode: '22',
           controlOrder: 3
         }

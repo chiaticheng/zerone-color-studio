@@ -665,7 +665,7 @@
       size: 445 * scale,
       shellHex: getHex('buttonShell', '#9879D7'),
       capHex: getHex('buttonCap', '#87D8F5'),
-      textHex: getHex('buttonText', '#F1EDE2'),
+      textHex: '#FFFFFF',
       char: firstChar,
       hasLeftLoop: true,
       canvasSize: size
@@ -676,7 +676,7 @@
    * Renders Style 2: 全名按鍵款 (Connected row of scalloped clicker buttons, 1 per character)
    */
   function renderStyle2(ctx, options) {
-    const { selections, text, swatchesByCode, size } = options;
+    const { selections, keySelections, text, swatchesByCode, size } = options;
     const scale = size / 1000;
     const getHex = (id, def) => (swatchesByCode[selections[id]] ? swatchesByCode[selections[id]].hex : def);
 
@@ -686,7 +686,7 @@
 
     const shellHex = getHex('buttonShell', '#E5BF9A');
     const capHex = getHex('buttonCap', '#F1EDE2');
-    const textHex = getHex('buttonText', '#FB9028');
+    const textHex = '#FFFFFF';
     const shellTone = getTonePalette(shellHex);
 
     const usableWidth = 930 * scale;
@@ -723,7 +723,7 @@
         cy,
         size: unitSize,
         shellHex,
-        capHex,
+        capHex: swatchesByCode[keySelections?.[i]]?.hex || capHex,
         textHex,
         char: chars[i],
         hasLeftLoop: i === 0,
@@ -736,7 +736,7 @@
    * Renders the full 2D layered product composition onto a target canvas.
    */
   async function renderProductToCanvas(canvas, options) {
-    const { product, selections, text, swatchesByCode, size = 1000, clear = true } = options;
+    const { product, selections, keySelections, text, swatchesByCode, size = 1000, clear = true } = options;
     const ctx = canvas.getContext('2d');
     if (canvas.width !== size || canvas.height !== size) {
       canvas.width = size;
@@ -751,7 +751,7 @@
       return;
     }
     if (product.renderType === 'style2') {
-      renderStyle2(ctx, { selections, text, swatchesByCode, size });
+      renderStyle2(ctx, { selections, keySelections, text, swatchesByCode, size });
       return;
     }
 
@@ -814,6 +814,7 @@
     const {
       product,
       selections,
+      keySelections,
       text,
       swatchesByCode,
       catalogMode,
@@ -825,6 +826,7 @@
       await renderProductToCanvas(pureCanvas, {
         product,
         selections,
+        keySelections,
         text,
         swatchesByCode,
         size: 1000,
@@ -834,8 +836,21 @@
     }
 
     const W = 1200;
-    const orderedControls = [...product.layers].sort((a, b) => (a.controlOrder || 99) - (b.controlOrder || 99));
-    const rows = Math.ceil(orderedControls.length / 2);
+    const orderedControls = [...product.layers]
+      .filter((layer) => !(product.renderType === 'style2' && layer.id === 'buttonCap'))
+      .sort((a, b) => (a.controlOrder || 99) - (b.controlOrder || 99));
+    const specControls = [...orderedControls];
+    if (product.renderType === 'style2') {
+      const chars = String(text || product.textConfig.defaultText).replace(/\s+/g, '').toUpperCase();
+      chars.split('').forEach((char, index) => specControls.push({
+        id: `keyCap${index}`,
+        label: `Key ${index + 1} · ${char}`,
+        labelZh: `按鍵 ${index + 1} · ${char} 鍵帽`,
+        defaultColorCode: keySelections?.[index] || selections.buttonCap,
+        controlOrder: 100 + index
+      }));
+    }
+    const rows = Math.ceil(specControls.length / 2);
     const H = 1180 + rows * 96 + 90;
 
     const card = document.createElement('canvas');
@@ -943,6 +958,7 @@
     await renderProductToCanvas(prodCanvas, {
       product,
       selections,
+      keySelections,
       text,
       swatchesByCode,
       size: 760,
@@ -986,7 +1002,7 @@
     const gridStartY = textBarY + 104;
     const colW = (W - 192 - 20) / 2;
 
-    orderedControls.forEach((layer, idx) => {
+    specControls.forEach((layer, idx) => {
       const col = idx % 2;
       const row = Math.floor(idx / 2);
       const x = 96 + col * (colW + 20);

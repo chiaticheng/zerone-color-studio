@@ -188,7 +188,11 @@
           </div>
 
           <!-- Style-Specific Component Pills -->
-          <div id="component-tabs" class="component-tabs" role="tablist" aria-label="Product components"></div>
+          <div class="component-settings-row">
+            <div id="component-tabs" class="component-tabs" role="tablist" aria-label="Product components"></div>
+            <div id="key-color-selector" class="key-color-selector hidden" aria-label="選擇要調整的按鍵"></div>
+          </div>
+          <p id="key-color-hint" class="key-color-hint hidden">選個別選色後，再選字母按鍵與色票。備註：鍵帽文字統一為白色。</p>
 
           <!-- Active Component Banner + Contrast Check -->
           <div id="active-component-bar" class="active-component-bar"></div>
@@ -300,6 +304,7 @@
 
       <div class="modal-tabs" role="tablist">
         <button type="button" class="modal-tab active" data-modal-tab="swatches">Color Swatches 色票</button>
+        <button type="button" class="modal-tab" data-modal-tab="defaults">Preview Defaults 預設配色</button>
         <button type="button" class="modal-tab" data-modal-tab="assets">Layer PNGs 分層圖檔</button>
         <button type="button" class="modal-tab" data-modal-tab="export">Save &amp; Docs 匯出說明</button>
       </div>
@@ -333,6 +338,18 @@
               <button type="button" id="apply-bulk-swatches-btn" class="btn-small-secondary">Replace Swatches from Text</button>
             </div>
           </div>
+        </div>
+
+        <div id="tab-defaults" class="modal-tab-pane">
+          <div class="docs-card">
+            <h3>左側預覽預設配色</h3>
+            <p class="pane-hint">設定消費者初次開啟或按下「重設」時使用的顏色；選擇款式後即可調整各分件預設色。</p>
+          </div>
+          <div class="asset-product-switch default-product-switch">
+            <button type="button" class="asset-prod-btn default-prod-btn active" data-default-product="style1">款式一：字首按鍵 + 名牌款</button>
+            <button type="button" class="asset-prod-btn default-prod-btn" data-default-product="style2">款式二：全名按鍵款</button>
+          </div>
+          <div id="default-color-editor-list" class="asset-editor-list"></div>
         </div>
 
         <!-- Tab 2: Style Layout & Layer Info -->

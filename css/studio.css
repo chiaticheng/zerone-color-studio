@@ -696,11 +696,126 @@ button {
 }
 
 /* Component Tabs */
+.component-settings-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
 .component-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 0;
+}
+
+.base-color-label {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.key-color-hint {
+  margin: -2px 0 12px;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.key-color-selector {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 8px;
+  margin: 0;
+}
+
+.key-color-mode-row,
+.key-color-letter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.key-color-mode-label {
+  margin-right: 2px;
+  font-size: 0.86rem;
+}
+
+.key-color-or-label {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.key-color-mode-value {
+  color: var(--text-muted);
+  font-size: 0.73rem;
+  font-weight: 600;
+}
+
+.key-color-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--text-main);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.key-color-choice.active {
+  border-color: var(--brand-orange);
+  background: #fff3e9;
+  color: var(--brand-orange-hover);
+}
+
+.key-color-choice .pill-swatch-dot {
+  width: 12px;
+  height: 12px;
+}
+
+@media (max-width: 700px) {
+  .component-settings-row {
+    align-items: stretch;
+  }
+
+  .key-color-selector {
+    width: 100%;
+  }
+}
+
+.default-color-editor {
+  margin-top: 12px;
+}
+
+.default-color-list {
+  display: grid;
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.default-color-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(210px, 1.2fr);
+  align-items: center;
+  gap: 12px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+@media (max-width: 600px) {
+  .default-color-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
 }
 
 .component-pill {

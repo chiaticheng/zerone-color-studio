@@ -62,6 +62,9 @@
               if (savedLayer) {
                 if (savedLayer.tintMode) layer.tintMode = savedLayer.tintMode;
                 if (savedLayer.customDataUrl) layer.customDataUrl = savedLayer.customDataUrl;
+                if (savedLayer.defaultColorCode && base.swatches.some((swatch) => swatch.code === savedLayer.defaultColorCode)) {
+                  layer.defaultColorCode = savedLayer.defaultColorCode;
+                }
               }
             });
           }
@@ -96,7 +99,10 @@
   const state = {
     activeProductId: defaultProductId,
     activeLayerByProduct: {},
+    activeKeyIndexByProduct: {},
+    keyColorModeByProduct: {},
     selections: {},
+    keySelections: {},
     textByProduct: {},
     setupAssetProduct: defaultProductId,
     renderToken: 0
@@ -111,13 +117,28 @@
       const valid = config.swatches.some((s) => s.code === layer.defaultColorCode);
       state.selections[productId][layer.id] = valid ? layer.defaultColorCode : fallbackCode;
     });
+    syncKeySelections(productId);
+  }
+
+  function syncKeySelections(productId) {
+    const prod = config.products[productId];
+    if (!prod || prod.renderType !== 'style2') return;
+    const count = (state.textByProduct[productId] || prod.textConfig.defaultText || '').replace(/\s+/g, '').length;
+    const previous = state.keySelections[productId] || [];
+    state.keySelections[productId] = Array.from({ length: count }, (_, i) =>
+      config.swatches.some((swatch) => swatch.code === previous[i]) ? previous[i] : state.selections[productId].buttonCap
+    );
   }
 
   productIds.forEach((pid) => {
     const prod = config.products[pid];
     const editableLayers = getEditableControlLayers(prod);
-    state.activeLayerByProduct[pid] = editableLayers[0]?.id || prod.layers[0]?.id;
+    state.activeLayerByProduct[pid] = prod.renderType === 'style2'
+      ? (editableLayers.find((layer) => layer.id === 'buttonCap')?.id || editableLayers[0]?.id)
+      : (editableLayers[0]?.id || prod.layers[0]?.id);
     state.textByProduct[pid] = prod.textConfig.defaultText || '';
+    state.activeKeyIndexByProduct[pid] = null;
+    state.keyColorModeByProduct[pid] = 'uniform';
     initDefaultSelections(pid);
   });
 
@@ -146,6 +167,15 @@
           }
         });
       }
+      const k = params.get('k');
+      if (targetProd === 'style2' && k) {
+        state.keySelections[targetProd] = k.split(',').map((code) =>
+          config.swatches.some((swatch) => swatch.code === code) ? code : state.selections[targetProd].buttonCap
+        ).slice(0, config.products[targetProd].textConfig.maxLength);
+        state.activeLayerByProduct[targetProd] = 'buttonCap';
+        state.keyColorModeByProduct[targetProd] = 'individual';
+        state.activeKeyIndexByProduct[targetProd] = 0;
+      }
     } catch (err) {
       // Ignore malformed query strings
     }
@@ -173,6 +203,8 @@
     textHelper: document.getElementById('text-helper'),
     textWarning: document.getElementById('text-warning'),
     componentTabs: document.getElementById('component-tabs'),
+    keyColorSelector: document.getElementById('key-color-selector'),
+    keyColorHint: document.getElementById('key-color-hint'),
     activeComponentBar: document.getElementById('active-component-bar'),
     contrastWarning: document.getElementById('contrast-warning'),
     swatchGrid: document.getElementById('swatch-grid'),
@@ -206,6 +238,8 @@
     applyBulkSwatchesBtn: document.getElementById('apply-bulk-swatches-btn'),
     assetProdBtns: document.querySelectorAll('.asset-prod-btn'),
     assetEditorList: document.getElementById('asset-editor-list'),
+    defaultProdBtns: document.querySelectorAll('.default-prod-btn'),
+    defaultColorEditorList: document.getElementById('default-color-editor-list'),
     textPlacementEditor: document.getElementById('text-placement-editor'),
     exportConfigJsonBtn: document.getElementById('export-config-json-btn'),
     resetAllConfigBtn: document.getElementById('reset-all-config-btn')
@@ -337,8 +371,20 @@
   function renderComponentTabs() {
     const prod = getActiveProduct();
     const swatchesByCode = getSwatchesByCode();
-    const ordered = getEditableControlLayers(prod);
+    const isStyle2 = prod.renderType === 'style2';
+    const ordered = getEditableControlLayers(prod).filter((layer) => !(isStyle2 && layer.id === 'buttonCap'));
     const activeLayerId = state.activeLayerByProduct[prod.id];
+    const showKeySelector = isStyle2;
+    const isEditingKeycap = activeLayerId === 'buttonCap';
+    const keyColorMode = state.keyColorModeByProduct[prod.id] || 'uniform';
+    if (els.keyColorHint) {
+      els.keyColorHint.classList.toggle('hidden', !showKeySelector);
+      els.keyColorHint.textContent = keyColorMode === 'individual' && isEditingKeycap
+        ? '個別選色：先選字母按鍵，再點選色票。備註：鍵帽文字統一為白色。'
+        : '備註：鍵帽文字統一為白色。';
+    }
+    if (els.keyColorSelector) els.keyColorSelector.classList.toggle('hidden', !showKeySelector);
+    if (els.keyColorSelector) els.keyColorSelector.innerHTML = '';
 
     els.componentTabs.innerHTML = '';
     ordered.forEach((layer) => {
@@ -346,15 +392,28 @@
       const swatch = swatchesByCode[code] || config.swatches[0];
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'component-pill' + (layer.id === activeLayerId ? ' active' : '');
+      const active = layer.id === activeLayerId;
+      btn.className = (isStyle2 ? 'key-color-choice base-color-display' : 'component-pill') + (active ? ' active' : '');
       btn.setAttribute('role', 'tab');
-      btn.setAttribute('aria-selected', layer.id === activeLayerId ? 'true' : 'false');
-      btn.innerHTML = `
-        <span class="pill-swatch-dot" style="background:${swatch ? swatch.hex : '#ccc'}"></span>
-        <span>${layer.label} <span style="opacity:0.78;font-weight:500;">${layer.labelZh}</span></span>
-        <span class="pill-code">#${swatch ? swatch.code : '--'}</span>
-      `;
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      if (isStyle2) {
+        const label = document.createElement('span');
+        label.className = 'base-color-label';
+        label.textContent = '底座顏色：';
+        els.componentTabs.appendChild(label);
+        btn.innerHTML = `
+          <span class="pill-swatch-dot" style="background:${swatch ? swatch.hex : '#ccc'}"></span>
+          <span class="pill-code">#${swatch?.code || '--'} ${swatch?.name || ''}</span>
+        `;
+      } else {
+        btn.innerHTML = `
+          <span class="pill-swatch-dot" style="background:${swatch ? swatch.hex : '#ccc'}"></span>
+          <span>${layer.label} <span style="opacity:0.78;font-weight:500;">${layer.labelZh}</span></span>
+          <span class="pill-code">#${swatch ? swatch.code : '--'}</span>
+        `;
+      }
       btn.addEventListener('click', () => {
+        state.activeKeyIndexByProduct[prod.id] = null;
         state.activeLayerByProduct[prod.id] = layer.id;
         renderComponentTabs();
         renderActiveComponentBar();
@@ -362,6 +421,73 @@
       });
       els.componentTabs.appendChild(btn);
     });
+    if (showKeySelector && els.keyColorSelector) {
+      const currentSwatch = swatchesByCode[state.selections[prod.id].buttonCap] || config.swatches[0];
+      const modeRow = document.createElement('div');
+      modeRow.className = 'key-color-mode-row';
+      const modeLabel = document.createElement('strong');
+      modeLabel.className = 'key-color-mode-label';
+      modeLabel.textContent = '鍵帽顏色：';
+      modeRow.appendChild(modeLabel);
+
+      const uniformButton = document.createElement('button');
+      uniformButton.type = 'button';
+      uniformButton.className = 'key-color-choice key-color-mode-choice' + (isEditingKeycap && keyColorMode === 'uniform' ? ' active' : '');
+      uniformButton.innerHTML = `<span>統一顏色</span><span class="pill-swatch-dot" style="background:${currentSwatch?.hex || '#ccc'}"></span><span class="key-color-mode-value">${currentSwatch ? `#${currentSwatch.code} ${currentSwatch.name}` : ''}</span>`;
+      uniformButton.addEventListener('click', () => {
+        state.activeLayerByProduct[prod.id] = 'buttonCap';
+        state.keyColorModeByProduct[prod.id] = 'uniform';
+        state.activeKeyIndexByProduct[prod.id] = null;
+        state.keySelections[prod.id] = (state.keySelections[prod.id] || []).map(() => state.selections[prod.id].buttonCap);
+        renderComponentTabs();
+        renderActiveComponentBar();
+        renderSwatchGrid();
+      });
+      modeRow.appendChild(uniformButton);
+
+      const orLabel = document.createElement('span');
+      orLabel.className = 'key-color-or-label';
+      orLabel.textContent = '或';
+      modeRow.appendChild(orLabel);
+
+      const individualButton = document.createElement('button');
+      individualButton.type = 'button';
+      individualButton.className = 'key-color-choice key-color-mode-choice' + (isEditingKeycap && keyColorMode === 'individual' ? ' active' : '');
+      individualButton.textContent = '個別選色';
+      individualButton.addEventListener('click', () => {
+        state.activeLayerByProduct[prod.id] = 'buttonCap';
+        state.keyColorModeByProduct[prod.id] = 'individual';
+        if (state.activeKeyIndexByProduct[prod.id] == null) state.activeKeyIndexByProduct[prod.id] = 0;
+        renderComponentTabs();
+        renderActiveComponentBar();
+        renderSwatchGrid();
+      });
+      modeRow.appendChild(individualButton);
+      els.keyColorSelector.appendChild(modeRow);
+
+      if (isEditingKeycap && keyColorMode === 'individual') {
+        const keyRow = document.createElement('div');
+        keyRow.className = 'key-color-letter-row';
+        const chars = (state.textByProduct[prod.id] || prod.textConfig.defaultText).replace(/\s+/g, '').toUpperCase().split('');
+        chars.forEach((char, index) => {
+          const code = state.keySelections[prod.id]?.[index] || state.selections[prod.id].buttonCap;
+          const swatch = swatchesByCode[code] || config.swatches[0];
+          const btn = document.createElement('button');
+          const active = state.activeKeyIndexByProduct[prod.id] === index;
+          btn.type = 'button';
+          btn.className = 'key-color-choice' + (active ? ' active' : '');
+          btn.innerHTML = `<span class="pill-swatch-dot" style="background:${swatch?.hex || '#ccc'}"></span><span>${index + 1} · ${char}</span>`;
+          btn.addEventListener('click', () => {
+            state.activeKeyIndexByProduct[prod.id] = index;
+            renderComponentTabs();
+            renderActiveComponentBar();
+            renderSwatchGrid();
+          });
+          keyRow.appendChild(btn);
+        });
+        els.keyColorSelector.appendChild(keyRow);
+      }
+    }
   }
 
   function renderActiveComponentBar() {
@@ -369,10 +495,18 @@
     const activeLayerId = state.activeLayerByProduct[prod.id];
     const editableLayers = getEditableControlLayers(prod);
     const activeLayer = editableLayers.find((l) => l.id === activeLayerId) || editableLayers[0] || prod.layers[0];
-    const swatch = getLayerSwatch(prod, activeLayer);
+    const activeKeyIndex = state.activeKeyIndexByProduct[prod.id];
+    const keyChars = (state.textByProduct[prod.id] || prod.textConfig.defaultText).replace(/\s+/g, '').toUpperCase();
+    const keyCode = activeKeyIndex == null ? null : state.keySelections[prod.id]?.[activeKeyIndex] || state.selections[prod.id].buttonCap;
+    const swatch = activeKeyIndex == null ? getLayerSwatch(prod, activeLayer) : (getSwatchesByCode()[keyCode] || config.swatches[0]);
 
+    const activeLabel = prod.renderType === 'style2'
+      ? (activeKeyIndex == null
+          ? (activeLayerId === 'buttonCap' ? '編輯：鍵帽底色（統一）' : '編輯：底座顏色')
+          : `編輯：按鍵 ${activeKeyIndex + 1} · ${keyChars[activeKeyIndex]} 鍵帽底色`)
+      : `Editing: ${activeLayer.label} (${activeLayer.labelZh})`;
     els.activeComponentBar.innerHTML = `
-      <span class="active-comp-left">Editing: ${activeLayer.label} (${activeLayer.labelZh})</span>
+      <span class="active-comp-left">${activeLabel}</span>
       <span class="active-comp-right">
         <span class="active-comp-chip" style="background:${swatch ? swatch.hex : '#ccc'}"></span>
         <span>${swatch.fixed ? `${swatch.name} ${swatch.hex}` : `#${swatch.code} ${swatch.name}`}</span>
@@ -406,7 +540,8 @@
   function renderSwatchGrid() {
     const prod = getActiveProduct();
     const activeLayerId = state.activeLayerByProduct[prod.id];
-    const currentCode = state.selections[prod.id][activeLayerId];
+    const activeKeyIndex = state.activeKeyIndexByProduct[prod.id];
+    const currentCode = activeKeyIndex == null ? state.selections[prod.id][activeLayerId] : (state.keySelections[prod.id]?.[activeKeyIndex] || state.selections[prod.id].buttonCap);
 
     els.swatchGrid.innerHTML = '';
     config.swatches.forEach((swatch) => {
@@ -426,7 +561,12 @@
         ${swatch.nameZh ? `<span class="swatch-name-zh">${swatch.nameZh}</span>` : ''}
       `;
       btn.addEventListener('click', () => {
-        state.selections[prod.id][activeLayerId] = swatch.code;
+        if (activeKeyIndex == null) {
+          state.selections[prod.id][activeLayerId] = swatch.code;
+          if (prod.renderType === 'style2' && activeLayerId === 'buttonCap') {
+            state.keySelections[prod.id] = (state.keySelections[prod.id] || []).map(() => swatch.code);
+          }
+        } else state.keySelections[prod.id][activeKeyIndex] = swatch.code;
         renderComponentTabs();
         renderActiveComponentBar();
         renderSwatchGrid();
@@ -439,7 +579,7 @@
 
   function buildPlaintextSpec() {
     const prod = getActiveProduct();
-    const ordered = getOrderedControlLayers(prod);
+    const ordered = getOrderedControlLayers(prod).filter((layer) => !(prod.renderType === 'style2' && layer.id === 'buttonCap'));
     const enteredText = (state.textByProduct[prod.id] || '').trim() || '(None)';
     const paletteTag = config.catalogMode === 'production'
       ? 'Color Specification'
@@ -472,6 +612,15 @@
       const zhPart = sw.nameZh ? ` (${sw.nameZh})` : '';
       lines.push(`• ${layer.labelZh} (${layer.label}): #${sw.code} ${sw.name}${zhPart}`);
     });
+    if (prod.renderType === 'style2') {
+      const letters = (state.textByProduct[prod.id] || prod.textConfig.defaultText).replace(/\s+/g, '').toUpperCase();
+      const swatchesByCode = getSwatchesByCode();
+      letters.split('').forEach((char, index) => {
+        const code = state.keySelections[prod.id]?.[index] || state.selections[prod.id].buttonCap;
+        const sw = swatchesByCode[code];
+        if (sw) lines.push(`• 按鍵 ${index + 1} ${char} 鍵帽: #${sw.code} ${sw.name}${sw.nameZh ? ` (${sw.nameZh})` : ''}`);
+      });
+    }
 
     return lines.join('\n');
   }
@@ -479,7 +628,7 @@
   function renderSpecification() {
     const prod = getActiveProduct();
     const swatchesByCode = getSwatchesByCode();
-    const ordered = getOrderedControlLayers(prod);
+    const ordered = getOrderedControlLayers(prod).filter((layer) => !(prod.renderType === 'style2' && layer.id === 'buttonCap'));
 
     els.specSummaryList.innerHTML = '';
     ordered.forEach((layer) => {
@@ -498,6 +647,17 @@
       `;
       els.specSummaryList.appendChild(row);
     });
+    if (prod.renderType === 'style2') {
+      const letters = (state.textByProduct[prod.id] || prod.textConfig.defaultText).replace(/\s+/g, '').toUpperCase();
+      letters.split('').forEach((char, index) => {
+        const code = state.keySelections[prod.id]?.[index] || state.selections[prod.id].buttonCap;
+        const sw = swatchesByCode[code] || { code, name: 'Unknown', nameZh: '', hex: '#ccc' };
+        const row = document.createElement('div');
+        row.className = 'spec-row';
+        row.innerHTML = `<span class="spec-dot" style="background:${sw.hex}"></span><div class="spec-row-info"><div class="spec-row-part">按鍵 ${index + 1} · ${char} 鍵帽</div><div class="spec-row-val">#${sw.code} ${sw.name} ${sw.nameZh || ''}</div></div>`;
+        els.specSummaryList.appendChild(row);
+      });
+    }
 
     els.specPlaintext.textContent = buildPlaintextSpec();
   }
@@ -513,6 +673,7 @@
       await global.ZeroneLayerRenderer.renderProductToCanvas(els.previewCanvas, {
         product: prod,
         selections: state.selections[prod.id],
+        keySelections: state.keySelections[prod.id],
         text,
         swatchesByCode,
         size: 1000,
@@ -573,6 +734,7 @@
     url.searchParams.set('t', state.textByProduct[prod.id] || '');
     const colorPairs = prod.layers.map((l) => `${l.id}:${state.selections[prod.id][l.id]}`).join(',');
     url.searchParams.set('c', colorPairs);
+    if (prod.renderType === 'style2') url.searchParams.set('k', (state.keySelections[prod.id] || []).join(','));
     return url.toString();
   }
 
@@ -598,7 +760,14 @@
   els.textInput.addEventListener('input', () => {
     const prod = getActiveProduct();
     state.textByProduct[prod.id] = els.textInput.value.slice(0, prod.textConfig.maxLength);
+    syncKeySelections(prod.id);
+    if (state.activeKeyIndexByProduct[prod.id] >= state.keySelections[prod.id].length) {
+      state.activeKeyIndexByProduct[prod.id] = state.keyColorModeByProduct[prod.id] === 'individual' && state.keySelections[prod.id].length ? 0 : null;
+    }
     renderTextInput();
+    renderComponentTabs();
+    renderActiveComponentBar();
+    renderSwatchGrid();
     renderSpecification();
     schedulePreviewRender();
   });
@@ -606,8 +775,14 @@
   els.clearTextBtn.addEventListener('click', () => {
     const prod = getActiveProduct();
     state.textByProduct[prod.id] = '';
+    syncKeySelections(prod.id);
+    state.activeKeyIndexByProduct[prod.id] = null;
+    state.keyColorModeByProduct[prod.id] = 'uniform';
     els.textInput.focus();
     renderTextInput();
+    renderComponentTabs();
+    renderActiveComponentBar();
+    renderSwatchGrid();
     renderSpecification();
     schedulePreviewRender();
   });
@@ -621,6 +796,13 @@
       const rand = swatches[Math.floor(Math.random() * swatches.length)];
       state.selections[prod.id][layer.id] = rand.code;
     });
+    if (prod.renderType === 'style2') {
+      const count = (state.textByProduct[prod.id] || prod.textConfig.defaultText).replace(/\s+/g, '').length;
+      state.keySelections[prod.id] = Array.from({ length: count }, () => state.selections[prod.id].buttonCap);
+      state.keyColorModeByProduct[prod.id] = 'uniform';
+      state.activeLayerByProduct[prod.id] = 'buttonCap';
+      state.activeKeyIndexByProduct[prod.id] = null;
+    }
     // Ensure text contrasts with its immediate background
     if (Array.isArray(prod.contrastPairs)) {
       prod.contrastPairs.forEach((pair) => {
@@ -644,8 +826,12 @@
 
   els.resetProductBtn.addEventListener('click', () => {
     const prod = getActiveProduct();
-    initDefaultSelections(prod.id);
     state.textByProduct[prod.id] = prod.textConfig.defaultText;
+    state.activeKeyIndexByProduct[prod.id] = null;
+    state.keySelections[prod.id] = [];
+    state.keyColorModeByProduct[prod.id] = 'uniform';
+    state.activeLayerByProduct[prod.id] = prod.renderType === 'style2' ? 'buttonCap' : getEditableControlLayers(prod)[0]?.id;
+    initDefaultSelections(prod.id);
     renderAll();
     showToast('Reset to default design');
   });
@@ -672,6 +858,7 @@
       const exportCanvas = await global.ZeroneLayerRenderer.generateExportCanvas({
         product: prod,
         selections: state.selections[prod.id],
+        keySelections: state.keySelections[prod.id],
         text,
         swatchesByCode,
         catalogMode: config.catalogMode,
@@ -751,6 +938,7 @@
     setupDraftActive = true;
     renderSwatchEditor();
     renderAssetEditor();
+    renderDefaultColorPane();
     els.setupModal.classList.remove('hidden');
   }
 
@@ -821,6 +1009,7 @@
       const target = tab.dataset.modalTab;
       els.modalTabs.forEach((t) => t.classList.toggle('active', t === tab));
       els.modalPanes.forEach((pane) => pane.classList.toggle('active', pane.id === `tab-${target}`));
+      if (target === 'defaults') renderDefaultColorPane();
     });
   });
 
@@ -835,12 +1024,18 @@
   function ensureValidSelections() {
     const validCodes = new Set(config.swatches.map((s) => s.code));
     const fallback = config.swatches[0]?.code || '01';
+    Object.values(config.products).forEach((product) => {
+      product.layers.forEach((layer) => {
+        if (!layer.fixedHex && !validCodes.has(layer.defaultColorCode)) layer.defaultColorCode = fallback;
+      });
+    });
     for (const pid of Object.keys(state.selections)) {
       for (const lid of Object.keys(state.selections[pid])) {
         if (!validCodes.has(state.selections[pid][lid])) {
           state.selections[pid][lid] = fallback;
         }
       }
+      state.keySelections[pid] = (state.keySelections[pid] || []).map((code) => validCodes.has(code) ? code : fallback);
     }
   }
 
@@ -867,6 +1062,10 @@
         state.selections[productId][layerId] = currentCode === String(deletedCode)
           ? newCodes[0]
           : (codeMap.get(currentCode) || newCodes[0]);
+      });
+      state.keySelections[productId] = (state.keySelections[productId] || []).map((currentCode) => {
+        const code = String(currentCode);
+        return code === String(deletedCode) ? newCodes[0] : (codeMap.get(code) || newCodes[0]);
       });
     });
 
@@ -1036,6 +1235,14 @@
     });
   });
 
+  els.defaultProdBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.setupAssetProduct = btn.dataset.defaultProduct;
+      els.defaultProdBtns.forEach((item) => item.classList.toggle('active', item === btn));
+      renderDefaultColorPane();
+    });
+  });
+
   function renderAssetEditor() {
     const prod = config.products[state.setupAssetProduct];
     if (!prod) return;
@@ -1054,7 +1261,6 @@
         </ul>
       `;
       els.assetEditorList.appendChild(info);
-
       const tc = prod.textConfig;
       els.textPlacementEditor.innerHTML = `
         <h4>Text Limit (${prod.styleNumber || prod.name})</h4>
@@ -1204,6 +1410,59 @@
     });
   }
 
+  function renderDefaultColorPane() {
+    const prod = config.products[state.setupAssetProduct];
+    els.defaultProdBtns.forEach((btn) => btn.classList.toggle('active', btn.dataset.defaultProduct === state.setupAssetProduct));
+    if (prod) renderDefaultColorEditor(prod, els.defaultColorEditorList);
+  }
+
+  function renderDefaultColorEditor(prod, target) {
+    const editableLayers = prod.layers.filter((layer) => !layer.fixedHex);
+    target.innerHTML = '';
+    if (!editableLayers.length) return;
+
+    const card = document.createElement('div');
+    card.className = 'docs-card default-color-editor';
+    card.innerHTML = `
+      <h3>左側預覽預設配色</h3>
+      <p class="pane-hint">設定消費者初次開啟或按下「重設」時使用的顏色。</p>
+      <div class="default-color-list"></div>
+    `;
+    const list = card.querySelector('.default-color-list');
+    editableLayers.forEach((layer) => {
+      const row = document.createElement('label');
+      row.className = 'default-color-row';
+      const title = document.createElement('span');
+      title.textContent = `${layer.labelZh} (${layer.label})`;
+      const select = document.createElement('select');
+      select.className = 'select-input';
+      select.setAttribute('aria-label', `${layer.labelZh}預設顏色`);
+      config.swatches.forEach((swatch) => {
+        const option = document.createElement('option');
+        option.value = swatch.code;
+        option.textContent = `#${swatch.code} ${swatch.name}${swatch.nameZh ? ` · ${swatch.nameZh}` : ''}`;
+        option.selected = swatch.code === layer.defaultColorCode;
+        select.appendChild(option);
+      });
+      select.addEventListener('change', () => {
+        layer.defaultColorCode = select.value;
+        state.activeProductId = prod.id;
+        state.selections[prod.id][layer.id] = select.value;
+        if (prod.renderType === 'style2' && layer.id === 'buttonCap') {
+          const count = (state.textByProduct[prod.id] || prod.textConfig.defaultText).replace(/\s+/g, '').length;
+          state.keySelections[prod.id] = Array.from({ length: count }, () => select.value);
+        }
+        state.activeKeyIndexByProduct[prod.id] = null;
+        state.keyColorModeByProduct[prod.id] = 'uniform';
+        saveConfig(config);
+        renderAll();
+      });
+      row.append(title, select);
+      list.appendChild(row);
+    });
+    target.appendChild(card);
+  }
+
   // Export config JSON & Reset All
   els.exportConfigJsonBtn.addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
@@ -1223,8 +1482,14 @@
     Object.assign(config, fresh);
     global.ZeroneLayerRenderer.clearTintedCache();
     Object.keys(config.products).forEach((pid) => {
-      initDefaultSelections(pid);
       state.textByProduct[pid] = config.products[pid].textConfig.defaultText || '';
+      state.keySelections[pid] = [];
+      state.activeKeyIndexByProduct[pid] = null;
+      state.keyColorModeByProduct[pid] = 'uniform';
+      state.activeLayerByProduct[pid] = config.products[pid].renderType === 'style2'
+        ? 'buttonCap'
+        : getEditableControlLayers(config.products[pid])[0]?.id;
+      initDefaultSelections(pid);
     });
     renderSwatchEditor();
     renderAssetEditor();
