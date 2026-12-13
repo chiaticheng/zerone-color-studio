@@ -104,6 +104,7 @@
     selections: {},
     keySelections: {},
     textByProduct: {},
+    initialByProduct: {},
     setupAssetProduct: defaultProductId,
     renderToken: 0
   };
@@ -130,6 +131,13 @@
     );
   }
 
+  function getNameplateInitial(productId) {
+    const prod = config.products[productId];
+    if (!prod) return 'J';
+    const source = state.textByProduct[productId] || prod.textConfig.defaultText || 'J';
+    return String(source).replace(/[^a-z0-9]/gi, '').charAt(0).toUpperCase() || 'J';
+  }
+
   productIds.forEach((pid) => {
     const prod = config.products[pid];
     const editableLayers = getEditableControlLayers(prod);
@@ -137,6 +145,7 @@
       ? (editableLayers.find((layer) => layer.id === 'buttonCap')?.id || editableLayers[0]?.id)
       : (editableLayers[0]?.id || prod.layers[0]?.id);
     state.textByProduct[pid] = prod.textConfig.defaultText || '';
+    state.initialByProduct[pid] = getNameplateInitial(pid);
     state.activeKeyIndexByProduct[pid] = null;
     state.keyColorModeByProduct[pid] = 'uniform';
     initDefaultSelections(pid);
@@ -155,6 +164,10 @@
       if (t !== null) {
         const maxLen = config.products[targetProd].textConfig.maxLength || 12;
         state.textByProduct[targetProd] = t.slice(0, maxLen);
+      }
+      const initial = params.get('i');
+      if (targetProd === 'style1' && initial !== null) {
+        state.initialByProduct[targetProd] = initial.trim().charAt(0).toUpperCase() || getNameplateInitial(targetProd);
       }
       const c = params.get('c');
       if (c) {
@@ -197,6 +210,8 @@
     randomizeBtn: document.getElementById('randomize-btn'),
     resetProductBtn: document.getElementById('reset-product-btn'),
     textInput: document.getElementById('custom-text-input'),
+    initialInputGroup: document.getElementById('initial-input-group'),
+    initialInput: document.getElementById('custom-initial-input'),
     clearTextBtn: document.getElementById('clear-text-btn'),
     textCounter: document.getElementById('text-counter'),
     textDerivedInfo: document.getElementById('text-derived-info'),
@@ -330,6 +345,10 @@
     const prod = getActiveProduct();
     const tc = prod.textConfig;
     const val = state.textByProduct[prod.id] ?? '';
+    const initialChar = state.initialByProduct[prod.id] || getNameplateInitial(prod.id);
+
+    if (els.initialInputGroup) els.initialInputGroup.classList.toggle('hidden', prod.renderType !== 'style1');
+    if (els.initialInput && els.initialInput.value !== initialChar) els.initialInput.value = initialChar;
 
     els.textInput.maxLength = tc.maxLength;
     els.textInput.placeholder = tc.placeholder;
@@ -338,13 +357,14 @@
       els.textInput.value = val;
     }
     els.textCounter.textContent = `${val.length} / ${tc.maxLength}`;
-    els.textHelper.textContent = tc.hint;
+    els.textHelper.textContent = prod.renderType === 'style1'
+      ? '輸入英文名字供名牌顯示；按鍵字首可在下方獨立設定，不會隨名牌文字變動。'
+      : tc.hint;
 
     if (els.textDerivedInfo) {
       const clean = val.trim();
       if (prod.renderType === 'style1') {
         const displayName = clean || tc.defaultText;
-        const initialChar = displayName.replace(/\s+/g, '').charAt(0).toUpperCase() || 'J';
         els.textDerivedInfo.innerHTML = `
           <span class="derived-chip">名牌文字：<strong>${displayName}</strong></span>
           <span class="derived-chip">按鍵字首：<strong>${initialChar}</strong></span>
@@ -593,7 +613,7 @@
     ];
 
     if (prod.renderType === 'style1' && enteredText !== '(None)') {
-      const initChar = enteredText.replace(/\s+/g, '').charAt(0).toUpperCase();
+      const initChar = state.initialByProduct[prod.id] || 'J';
       lines.push(`按鍵字首 Initial: ${initChar}`);
     } else if (prod.renderType === 'style2' && enteredText !== '(None)') {
       const letters = enteredText.replace(/\s+/g, '').toUpperCase();
@@ -674,6 +694,7 @@
         product: prod,
         selections: state.selections[prod.id],
         keySelections: state.keySelections[prod.id],
+        initial: state.initialByProduct[prod.id],
         text,
         swatchesByCode,
         size: 1000,
@@ -732,6 +753,7 @@
     const url = new URL(window.location.href);
     url.searchParams.set('p', prod.id);
     url.searchParams.set('t', state.textByProduct[prod.id] || '');
+    if (prod.renderType === 'style1') url.searchParams.set('i', state.initialByProduct[prod.id] || 'J');
     const colorPairs = prod.layers.map((l) => `${l.id}:${state.selections[prod.id][l.id]}`).join(',');
     url.searchParams.set('c', colorPairs);
     if (prod.renderType === 'style2') url.searchParams.set('k', (state.keySelections[prod.id] || []).join(','));
@@ -761,13 +783,32 @@
     const prod = getActiveProduct();
     state.textByProduct[prod.id] = els.textInput.value.slice(0, prod.textConfig.maxLength);
     syncKeySelections(prod.id);
-    if (state.activeKeyIndexByProduct[prod.id] >= state.keySelections[prod.id].length) {
+    if (prod.renderType === 'style2' && state.activeKeyIndexByProduct[prod.id] >= (state.keySelections[prod.id] || []).length) {
       state.activeKeyIndexByProduct[prod.id] = state.keyColorModeByProduct[prod.id] === 'individual' && state.keySelections[prod.id].length ? 0 : null;
     }
     renderTextInput();
     renderComponentTabs();
     renderActiveComponentBar();
     renderSwatchGrid();
+    renderSpecification();
+    schedulePreviewRender();
+  });
+
+  els.initialInput.addEventListener('focus', () => {
+    requestAnimationFrame(() => els.initialInput.select());
+  });
+
+  els.initialInput.addEventListener('input', () => {
+    const prod = getActiveProduct();
+    if (prod.renderType !== 'style1') return;
+    const char = els.initialInput.value.replace(/[^a-z0-9]/gi, '').charAt(0).toUpperCase();
+    const nextInitial = char || getNameplateInitial(prod.id);
+    state.initialByProduct[prod.id] = nextInitial;
+    if (els.initialInput.value !== nextInitial) {
+      els.initialInput.value = nextInitial;
+      els.initialInput.select();
+    }
+    renderTextInput();
     renderSpecification();
     schedulePreviewRender();
   });
@@ -827,6 +868,9 @@
   els.resetProductBtn.addEventListener('click', () => {
     const prod = getActiveProduct();
     state.textByProduct[prod.id] = prod.textConfig.defaultText;
+    state.initialByProduct[prod.id] = prod.renderType === 'style1'
+      ? getNameplateInitial(prod.id)
+      : state.initialByProduct[prod.id];
     state.activeKeyIndexByProduct[prod.id] = null;
     state.keySelections[prod.id] = [];
     state.keyColorModeByProduct[prod.id] = 'uniform';
@@ -859,6 +903,7 @@
         product: prod,
         selections: state.selections[prod.id],
         keySelections: state.keySelections[prod.id],
+        initial: state.initialByProduct[prod.id],
         text,
         swatchesByCode,
         catalogMode: config.catalogMode,
@@ -1483,6 +1528,7 @@
     global.ZeroneLayerRenderer.clearTintedCache();
     Object.keys(config.products).forEach((pid) => {
       state.textByProduct[pid] = config.products[pid].textConfig.defaultText || '';
+      state.initialByProduct[pid] = getNameplateInitial(pid);
       state.keySelections[pid] = [];
       state.activeKeyIndexByProduct[pid] = null;
       state.keyColorModeByProduct[pid] = 'uniform';

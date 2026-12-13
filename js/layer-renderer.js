@@ -639,13 +639,13 @@
    * Renders Style 1: 字首按鍵 + 名牌款 (Bubble Nameplate on top + Initial Button Keychain below)
    */
   function renderStyle1(ctx, options) {
-    const { product, selections, text, swatchesByCode, size } = options;
+    const { product, selections, text, initial, swatchesByCode, size } = options;
     const scale = size / 1000;
     const getHex = (id, def) => (swatchesByCode[selections[id]] ? swatchesByCode[selections[id]].hex : def);
     const nameplateBase = product.layers.find((layer) => layer.id === 'nameplateBase');
 
     const cleanName = String(text || '').trim() || 'Justin';
-    const firstChar = cleanName.replace(/\s+/g, '').charAt(0).toUpperCase() || 'J';
+    const firstChar = String(initial || 'J').replace(/\s+/g, '').charAt(0).toUpperCase() || 'J';
 
     // Top: Bubble Nameplate
     drawBubbleNameplate(ctx, {
@@ -736,7 +736,7 @@
    * Renders the full 2D layered product composition onto a target canvas.
    */
   async function renderProductToCanvas(canvas, options) {
-    const { product, selections, keySelections, text, swatchesByCode, size = 1000, clear = true } = options;
+    const { product, selections, keySelections, initial, text, swatchesByCode, size = 1000, clear = true } = options;
     const ctx = canvas.getContext('2d');
     if (canvas.width !== size || canvas.height !== size) {
       canvas.width = size;
@@ -747,7 +747,7 @@
     }
 
     if (product.renderType === 'style1') {
-      renderStyle1(ctx, { product, selections, text, swatchesByCode, size });
+      renderStyle1(ctx, { product, selections, text, initial, swatchesByCode, size });
       return;
     }
     if (product.renderType === 'style2') {
@@ -815,6 +815,7 @@
       product,
       selections,
       keySelections,
+      initial,
       text,
       swatchesByCode,
       catalogMode,
@@ -827,6 +828,7 @@
         product,
         selections,
         keySelections,
+        initial,
         text,
         swatchesByCode,
         size: 1000,
@@ -959,6 +961,7 @@
       product,
       selections,
       keySelections,
+      initial,
       text,
       swatchesByCode,
       size: 760,
@@ -986,7 +989,7 @@
     const cleanTxt = String(text || '').trim();
     let displayTxt = cleanTxt || '(None)';
     if (cleanTxt && product.renderType === 'style1') {
-      const initChar = cleanTxt.replace(/\s+/g, '').charAt(0).toUpperCase();
+      const initChar = String(initial || 'J').replace(/\s+/g, '').charAt(0).toUpperCase();
       displayTxt = `${cleanTxt}  ·  字首 ${initChar}`;
     } else if (cleanTxt && product.renderType === 'style2') {
       const noSpace = cleanTxt.replace(/\s+/g, '').toUpperCase();

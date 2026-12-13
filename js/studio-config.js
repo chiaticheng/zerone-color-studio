@@ -69,7 +69,7 @@ window.ZERONE_DEFAULT_CONFIG = {
         maxLength: 12,
         recommendedLength: 8,
         uppercaseOnly: false,
-        hint: '輸入英文名字（如 Justin），名牌將顯示完整名字，按鍵自動帶入首字母（如 J）'
+        hint: '輸入英文名字供名牌顯示；按鍵字首可在下方獨立設定，不會隨名牌文字變動。'
       },
       layers: [
         {

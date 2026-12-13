@@ -172,6 +172,11 @@
             >
             <button type="button" id="clear-text-btn" class="clear-input-btn" aria-label="Clear text" title="Clear text">✕</button>
           </div>
+          <div id="initial-input-group" class="initial-input-group hidden">
+            <label for="custom-initial-input">按鍵字首</label>
+            <input type="text" id="custom-initial-input" maxlength="1" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="獨立設定按鍵字首">
+            <span>此字母獨立於名牌文字設定</span>
+          </div>
           <div id="text-derived-info" class="text-derived-info"></div>
           <p id="text-helper" class="field-hint">輸入英文名字（如 Justin）</p>
           <p id="text-warning" class="field-warning hidden"></p>
