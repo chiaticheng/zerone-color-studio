@@ -1761,26 +1761,14 @@ button {
   -webkit-touch-callout: default;
 }
 
-.png-export-actions {
-  display: flex;
-  gap: 10px;
-  margin-top: 14px;
-}
-
-.png-export-actions button {
-  flex: 1;
-  min-height: 44px;
-  border-radius: 12px;
-}
-
 @media (max-width: 600px) {
   .png-export-dialog {
     padding: 16px;
     border-radius: 16px;
   }
 
-  .png-export-actions {
-    flex-direction: column;
+  .png-export-preview {
+    max-height: 68dvh;
   }
 }
 
