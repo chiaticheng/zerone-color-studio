@@ -1001,36 +1001,12 @@
         if (isTouchDevice) {
           const dialog = document.getElementById('png-export-dialog');
           const preview = document.getElementById('png-export-preview');
-          const shareButton = document.getElementById('png-share-btn');
-          const saveButton = document.getElementById('png-save-btn');
           const closeButton = document.getElementById('png-export-close');
           const oldUrl = dialog.dataset.blobUrl;
           if (oldUrl) URL.revokeObjectURL(oldUrl);
 
           dialog.dataset.blobUrl = blobUrl;
           preview.src = blobUrl;
-          saveButton.onclick = () => {
-            const imageTab = global.open(blobUrl, '_blank');
-            if (imageTab) showToast('圖片已開啟，長按圖片選擇儲存到照片或檔案');
-            else showToast('請長按上方圖片，選擇儲存到照片或檔案');
-          };
-          const shareFile = typeof File === 'function' ? new File([blob], filename, { type: 'image/png' }) : null;
-          let canShareFile = false;
-          try {
-            canShareFile = Boolean(shareFile && navigator.canShare?.({ files: [shareFile] }));
-          } catch {
-            canShareFile = false;
-          }
-          shareButton.hidden = !canShareFile;
-          shareButton.onclick = () => {
-            if (!navigator.share || !canShareFile || !shareFile) {
-              return;
-            }
-            navigator.share({ files: [shareFile], title: 'ZERONE 配色預覽' })
-              .catch((err) => {
-                if (err.name !== 'AbortError') showToast('分享未完成，請長按圖片儲存');
-              });
-          };
           closeButton.onclick = () => dialog.close();
           dialog.onclose = () => {
             preview.removeAttribute('src');
@@ -1038,7 +1014,7 @@
             URL.revokeObjectURL(blobUrl);
           };
           dialog.showModal();
-          showToast('圖片已準備好，請選擇儲存方式');
+          showToast('請截圖儲存配色預覽');
         } else {
           triggerDownload(blobUrl, filename);
           setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
