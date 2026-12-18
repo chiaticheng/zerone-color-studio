@@ -31,7 +31,7 @@ jobs:
         run: |
           mkdir _site
           cp index.html _site/
-          cp -r assets css js _site/
+          cp -r assets css js switch-cover _site/
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
