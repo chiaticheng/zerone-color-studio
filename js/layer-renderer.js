@@ -676,7 +676,7 @@
    * Renders Style 2: 全名按鍵款 (Connected row of scalloped clicker buttons, 1 per character)
    */
   function renderStyle2(ctx, options) {
-    const { selections, keySelections, text, swatchesByCode, size } = options;
+    const { selections, keySelections, baseSelections, text, swatchesByCode, size } = options;
     const scale = size / 1000;
     const getHex = (id, def) => (swatchesByCode[selections[id]] ? swatchesByCode[selections[id]].hex : def);
 
@@ -687,8 +687,6 @@
     const shellHex = getHex('buttonShell', '#E5BF9A');
     const capHex = getHex('buttonCap', '#F1EDE2');
     const textHex = '#FFFFFF';
-    const shellTone = getTonePalette(shellHex);
-
     const usableWidth = 930 * scale;
     const gapRatio = 0.028;
     const loopRatio = 0.21;
@@ -706,11 +704,13 @@
       const bridgeH = unitSize * 0.24;
       const bridgeDepth = unitSize * 0.048;
       for (let i = 0; i < n - 1; i++) {
+        const bridgeHex = swatchesByCode[baseSelections?.[i]]?.hex || shellHex;
+        const bridgeTone = getTonePalette(bridgeHex);
         const rightOfCurr = leftEdge + i * (unitSize + gap) + unitSize * 0.90;
         const bridgeW = gap + unitSize * 0.20;
-        ctx.fillStyle = shellTone.deepShadow;
+        ctx.fillStyle = bridgeTone.deepShadow;
         ctx.fillRect(rightOfCurr, cy - bridgeH / 2 + bridgeDepth, bridgeW, bridgeH);
-        ctx.fillStyle = shellTone.midShadow;
+        ctx.fillStyle = bridgeTone.midShadow;
         ctx.fillRect(rightOfCurr, cy - bridgeH / 2, bridgeW, bridgeH);
       }
     }
@@ -722,7 +722,7 @@
         cx: unitCx,
         cy,
         size: unitSize,
-        shellHex,
+        shellHex: swatchesByCode[baseSelections?.[i]]?.hex || shellHex,
         capHex: swatchesByCode[keySelections?.[i]]?.hex || capHex,
         textHex,
         char: chars[i],
@@ -736,7 +736,7 @@
    * Renders the full 2D layered product composition onto a target canvas.
    */
   async function renderProductToCanvas(canvas, options) {
-    const { product, selections, keySelections, initial, text, swatchesByCode, size = 1000, clear = true } = options;
+    const { product, selections, keySelections, baseSelections, initial, text, swatchesByCode, size = 1000, clear = true } = options;
     const ctx = canvas.getContext('2d');
     if (canvas.width !== size || canvas.height !== size) {
       canvas.width = size;
@@ -751,7 +751,7 @@
       return;
     }
     if (product.renderType === 'style2') {
-      renderStyle2(ctx, { selections, keySelections, text, swatchesByCode, size });
+      renderStyle2(ctx, { selections, keySelections, baseSelections, text, swatchesByCode, size });
       return;
     }
 
@@ -815,6 +815,7 @@
       product,
       selections,
       keySelections,
+      baseSelections,
       initial,
       text,
       swatchesByCode,
@@ -828,6 +829,7 @@
         product,
         selections,
         keySelections,
+        baseSelections,
         initial,
         text,
         swatchesByCode,
@@ -839,18 +841,27 @@
 
     const W = 1200;
     const orderedControls = [...product.layers]
-      .filter((layer) => !(product.renderType === 'style2' && layer.id === 'buttonCap'))
+      .filter((layer) => !(product.renderType === 'style2' && ['buttonShell', 'buttonCap'].includes(layer.id)))
       .sort((a, b) => (a.controlOrder || 99) - (b.controlOrder || 99));
     const specControls = [...orderedControls];
     if (product.renderType === 'style2') {
       const chars = String(text || product.textConfig.defaultText).replace(/\s+/g, '').toUpperCase();
-      chars.split('').forEach((char, index) => specControls.push({
-        id: `keyCap${index}`,
-        label: `Key ${index + 1} · ${char}`,
-        labelZh: `按鍵 ${index + 1} · ${char} 鍵帽`,
-        defaultColorCode: keySelections?.[index] || selections.buttonCap,
-        controlOrder: 100 + index
-      }));
+      chars.split('').forEach((char, index) => {
+        specControls.push({
+          id: `keyBase${index}`,
+          label: `Base ${index + 1} · ${char}`,
+          labelZh: `按鍵 ${index + 1} · ${char} 底座`,
+          defaultColorCode: baseSelections?.[index] || selections.buttonShell,
+          controlOrder: 100 + index * 2
+        });
+        specControls.push({
+          id: `keyCap${index}`,
+          label: `Keycap ${index + 1} · ${char}`,
+          labelZh: `按鍵 ${index + 1} · ${char} 鍵帽`,
+          defaultColorCode: keySelections?.[index] || selections.buttonCap,
+          controlOrder: 101 + index * 2
+        });
+      });
     }
     const rows = Math.ceil(specControls.length / 2);
     const H = 1180 + rows * 96 + 90;
@@ -961,6 +972,7 @@
       product,
       selections,
       keySelections,
+      baseSelections,
       initial,
       text,
       swatchesByCode,
@@ -1076,3 +1088,4 @@
     loadImage
   };
 })(window);
+
