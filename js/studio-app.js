@@ -983,26 +983,66 @@
       const safeText = (text.trim() || 'custom').replace(/[^a-zA-Z0-9_-]/g, '_');
       const filename = `zerone-${prod.id}-${safeText}.png`;
 
-      const triggerDownload = (url) => {
+      const triggerDownload = (url, downloadName = filename) => {
         const a = document.createElement('a');
         a.href = url;
-        a.download = filename;
+        a.download = downloadName;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
       };
 
       if (exportCanvas.toBlob) {
-        exportCanvas.toBlob((blob) => {
-          if (blob) {
-            const blobUrl = URL.createObjectURL(blob);
-            triggerDownload(blobUrl);
-            setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
-          } else {
-            triggerDownload(exportCanvas.toDataURL('image/png'));
-          }
+        const blob = await new Promise((resolve) => exportCanvas.toBlob(resolve, 'image/png'));
+        if (!blob) throw new Error('Could not encode PNG');
+
+        const blobUrl = URL.createObjectURL(blob);
+        const isTouchDevice = global.matchMedia?.('(pointer: coarse)').matches && navigator.maxTouchPoints > 0;
+        if (isTouchDevice) {
+          const dialog = document.getElementById('png-export-dialog');
+          const preview = document.getElementById('png-export-preview');
+          const shareButton = document.getElementById('png-share-btn');
+          const saveButton = document.getElementById('png-save-btn');
+          const closeButton = document.getElementById('png-export-close');
+          const oldUrl = dialog.dataset.blobUrl;
+          if (oldUrl) URL.revokeObjectURL(oldUrl);
+
+          dialog.dataset.blobUrl = blobUrl;
+          preview.src = blobUrl;
+          saveButton.onclick = () => {
+            triggerDownload(blobUrl, filename);
+            showToast('若未開始下載，可長按預覽圖片儲存');
+          };
+          shareButton.onclick = () => {
+            const file = new File([blob], filename, { type: 'image/png' });
+            let canShareFile = false;
+            try {
+              canShareFile = Boolean(navigator.canShare?.({ files: [file] }));
+            } catch {
+              canShareFile = false;
+            }
+            if (!navigator.share || !canShareFile) {
+              showToast('可長按預覽圖片，選擇儲存到照片');
+              return;
+            }
+            navigator.share({ files: [file], title: 'ZERONE 配色預覽' })
+              .catch((err) => {
+                if (err.name !== 'AbortError') showToast('分享未完成，請長按圖片儲存');
+              });
+          };
+          closeButton.onclick = () => dialog.close();
+          dialog.onclose = () => {
+            preview.removeAttribute('src');
+            delete dialog.dataset.blobUrl;
+            URL.revokeObjectURL(blobUrl);
+          };
+          dialog.showModal();
+          showToast('圖片已準備好，請選擇分享或下載');
+        } else {
+          triggerDownload(blobUrl, filename);
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
           showToast('PNG downloaded! 已下載配色圖檔');
-        }, 'image/png');
+        }
       } else {
         triggerDownload(exportCanvas.toDataURL('image/png'));
         showToast('PNG downloaded! 已下載配色圖檔');
