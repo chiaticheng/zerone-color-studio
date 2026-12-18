@@ -997,7 +997,7 @@
         if (!blob) throw new Error('Could not encode PNG');
 
         const blobUrl = URL.createObjectURL(blob);
-        const isTouchDevice = global.matchMedia?.('(pointer: coarse)').matches && navigator.maxTouchPoints > 0;
+        const isTouchDevice = navigator.maxTouchPoints > 0 || Boolean(global.matchMedia?.('(max-width: 768px)').matches);
         if (isTouchDevice) {
           const dialog = document.getElementById('png-export-dialog');
           const preview = document.getElementById('png-export-preview');
@@ -1010,22 +1010,23 @@
           dialog.dataset.blobUrl = blobUrl;
           preview.src = blobUrl;
           saveButton.onclick = () => {
-            triggerDownload(blobUrl, filename);
-            showToast('若未開始下載，可長按預覽圖片儲存');
+            const imageTab = global.open(blobUrl, '_blank');
+            if (imageTab) showToast('圖片已開啟，長按圖片選擇儲存到照片或檔案');
+            else showToast('請長按上方圖片，選擇儲存到照片或檔案');
           };
+          const shareFile = typeof File === 'function' ? new File([blob], filename, { type: 'image/png' }) : null;
+          let canShareFile = false;
+          try {
+            canShareFile = Boolean(shareFile && navigator.canShare?.({ files: [shareFile] }));
+          } catch {
+            canShareFile = false;
+          }
+          shareButton.hidden = !canShareFile;
           shareButton.onclick = () => {
-            const file = new File([blob], filename, { type: 'image/png' });
-            let canShareFile = false;
-            try {
-              canShareFile = Boolean(navigator.canShare?.({ files: [file] }));
-            } catch {
-              canShareFile = false;
-            }
-            if (!navigator.share || !canShareFile) {
-              showToast('可長按預覽圖片，選擇儲存到照片');
+            if (!navigator.share || !canShareFile || !shareFile) {
               return;
             }
-            navigator.share({ files: [file], title: 'ZERONE 配色預覽' })
+            navigator.share({ files: [shareFile], title: 'ZERONE 配色預覽' })
               .catch((err) => {
                 if (err.name !== 'AbortError') showToast('分享未完成，請長按圖片儲存');
               });
@@ -1037,7 +1038,7 @@
             URL.revokeObjectURL(blobUrl);
           };
           dialog.showModal();
-          showToast('圖片已準備好，請選擇分享或下載');
+          showToast('圖片已準備好，請選擇儲存方式');
         } else {
           triggerDownload(blobUrl, filename);
           setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
