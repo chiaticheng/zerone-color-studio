@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/studio.css">
+  <link rel="stylesheet" href="css/studio.css?v=mobile-png-1">
 </head>
 <body>
   <!-- Top Studio Header -->
@@ -264,6 +264,21 @@
   <!-- Toast Notification -->
   <div id="studio-toast" class="studio-toast" role="status" aria-live="polite"></div>
 
+  <dialog id="png-export-dialog" class="png-export-dialog" aria-labelledby="png-export-title">
+    <div class="png-export-head">
+      <div>
+        <h2 id="png-export-title">圖片已準備好</h2>
+        <p>點選下方按鈕儲存，或長按圖片存到相簿。</p>
+      </div>
+      <button type="button" id="png-export-close" class="png-export-close" aria-label="關閉">×</button>
+    </div>
+    <img id="png-export-preview" class="png-export-preview" alt="配色預覽圖">
+    <div class="png-export-actions">
+      <button type="button" id="png-share-btn" class="btn-small-secondary">分享／儲存圖片</button>
+      <button type="button" id="png-save-btn" class="btn-small-primary">下載 PNG</button>
+    </div>
+  </dialog>
+
   <!-- Admin Login Modal (Protects Studio Setup from Consumers) -->
   <div id="admin-login-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="admin-login-title">
     <div class="modal-panel admin-login-panel">
@@ -415,6 +430,7 @@
   <script src="js/sample-layers-data.js"></script>
   <script src="js/studio-config.js"></script>
   <script src="js/layer-renderer.js"></script>
-  <script src="js/studio-app.js"></script>
+  <script src="js/studio-app.js?v=mobile-png-1"></script>
 </body>
 </html>
+
