@@ -650,6 +650,120 @@ button {
   font-size: 0.78rem;
 }
 
+.style1-key-count-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--brand-ivory);
+}
+
+.style1-key-count-label {
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.style1-key-count-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #fff;
+}
+
+.style1-key-count-control button {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--brand-orange-soft);
+  color: var(--brand-orange-hover);
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.style1-key-count-control button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.style1-key-count-control output {
+  min-width: 38px;
+  text-align: center;
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+.style1-key-count-hint {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+}
+
+.style1-key-text-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.style1-key-text-label {
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.style1-key-text-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.style1-key-text-field {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px 5px 11px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: #fff;
+}
+
+.style1-key-text-field label {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.style1-key-text-field input {
+  width: 42px;
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--brand-ivory);
+  color: var(--text-main);
+  font-size: 1rem;
+  font-weight: 800;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.style1-key-text-field input:focus {
+  outline: none;
+  border-color: var(--brand-orange);
+  box-shadow: 0 0 0 3px rgba(255, 119, 0, 0.14);
+}
+
+.style1-key-text-hint {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+}
+
 .custom-text-input {
   width: 100%;
   padding: 12px 42px 12px 14px;
