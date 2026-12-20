@@ -35,6 +35,32 @@
     return dist < 42;
   }
 
+  function splitGraphemes(value) {
+    const text = String(value ?? '').normalize('NFC');
+    if (typeof Intl.Segmenter === 'function') {
+      return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), (part) => part.segment);
+    }
+    return Array.from(text);
+  }
+
+  function splitKeyTexts(value) {
+    return splitGraphemes(String(value ?? '').replace(/\s/gu, ''));
+  }
+
+  function firstKeyText(value) {
+    return splitKeyTexts(value)[0] || '';
+  }
+
+  function getStyle2KeyTexts(productId) {
+    const product = config.products[productId];
+    const value = state.textByProduct[productId] || product?.textConfig.defaultText || '';
+    return splitKeyTexts(value).map((char) => char.toLocaleUpperCase());
+  }
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  }
+
   function loadSavedConfig() {
     const base = deepClone(global.ZERONE_DEFAULT_CONFIG);
     try {
@@ -129,7 +155,7 @@
   function syncKeySelections(productId) {
     const prod = config.products[productId];
     if (!prod || prod.renderType !== 'style2') return;
-    const count = (state.textByProduct[productId] || prod.textConfig.defaultText || '').replace(/\s+/g, '').length;
+    const count = getStyle2KeyTexts(productId).length;
     const previous = state.keySelections[productId] || [];
     state.keySelections[productId] = Array.from({ length: count }, (_, i) =>
       config.swatches.some((swatch) => swatch.code === previous[i]) ? previous[i] : state.selections[productId].buttonCap
@@ -139,7 +165,7 @@
   function syncBaseSelections(productId) {
     const prod = config.products[productId];
     if (!prod || prod.renderType !== 'style2') return;
-    const count = (state.textByProduct[productId] || prod.textConfig.defaultText || '').replace(/\s+/g, '').length;
+    const count = getStyle2KeyTexts(productId).length;
     const previous = state.baseSelections[productId] || [];
     state.baseSelections[productId] = Array.from({ length: count }, (_, i) =>
       config.swatches.some((swatch) => swatch.code === previous[i]) ? previous[i] : state.selections[productId].buttonShell
@@ -150,7 +176,7 @@
     const prod = config.products[productId];
     if (!prod) return 'J';
     const source = state.textByProduct[productId] || prod.textConfig.defaultText || 'J';
-    return String(source).replace(/[^a-z0-9]/gi, '').charAt(0).toUpperCase() || 'J';
+    return firstKeyText(source).toLocaleUpperCase() || 'J';
   }
 
   productIds.forEach((pid) => {
@@ -185,7 +211,7 @@
       }
       const initial = params.get('i');
       if (targetProd === 'style1' && initial !== null) {
-        state.initialByProduct[targetProd] = initial.trim().charAt(0).toUpperCase() || getNameplateInitial(targetProd);
+        state.initialByProduct[targetProd] = firstKeyText(initial).toLocaleUpperCase() || getNameplateInitial(targetProd);
       }
       const buttonCount = Number(params.get('n'));
       if (targetProd === 'style1' && Number.isFinite(buttonCount)) {
@@ -194,7 +220,15 @@
       if (targetProd === 'style1') {
         const count = state.buttonCountByProduct[targetProd] || 1;
         const keyTexts = params.get('q');
-        const parsedTexts = keyTexts === null ? [] : keyTexts.split(',').map((value) => value.replace(/[^a-z0-9]/gi, '').charAt(0).toUpperCase());
+        let parsedTexts = [];
+        if (keyTexts !== null) {
+          try {
+            const decoded = JSON.parse(keyTexts);
+            parsedTexts = Array.isArray(decoded) ? decoded.map(firstKeyText) : splitKeyTexts(keyTexts);
+          } catch {
+            parsedTexts = keyTexts.split(',').map(firstKeyText);
+          }
+        }
         state.buttonTextsByProduct[targetProd] = Array.from({ length: count }, (_, index) => parsedTexts[index] || state.initialByProduct[targetProd] || 'J');
         state.initialByProduct[targetProd] = state.buttonTextsByProduct[targetProd][0] || 'J';
       }
@@ -396,13 +430,13 @@
     if (els.style1KeyCountMinus) els.style1KeyCountMinus.disabled = buttonCount <= 1;
     if (els.style1KeyCountPlus) els.style1KeyCountPlus.disabled = buttonCount >= 6;
 
-    els.textInput.maxLength = tc.maxLength;
+    els.textInput.maxLength = tc.maxLength * 8;
     els.textInput.placeholder = tc.placeholder;
     els.textInput.setAttribute('autocapitalize', tc.uppercaseOnly ? 'characters' : 'words');
     if (els.textInput.value !== val) {
       els.textInput.value = val;
     }
-    els.textCounter.textContent = `${val.length} / ${tc.maxLength}`;
+    els.textCounter.textContent = `${splitGraphemes(val).length} / ${tc.maxLength}`;
     els.textHelper.textContent = prod.renderType === 'style1'
       ? '輸入英文名字供名牌顯示；下方可逐顆設定按鍵文字。'
       : tc.hint;
@@ -412,13 +446,13 @@
       if (prod.renderType === 'style1') {
         const displayName = clean || tc.defaultText;
         els.textDerivedInfo.innerHTML = `
-          <span class="derived-chip">名牌文字：<strong>${displayName}</strong></span>
-          <span class="derived-chip">按鍵文字：<strong>${keyTexts.join(' · ')}</strong></span>
+          <span class="derived-chip">名牌文字：<strong>${escapeHtml(displayName)}</strong></span>
+          <span class="derived-chip">按鍵文字：<strong>${escapeHtml(keyTexts.join(' · '))}</strong></span>
         `;
       } else if (prod.renderType === 'style2') {
-        const letters = (clean || tc.defaultText).replace(/\s+/g, '').toUpperCase().split('');
+        const letters = getStyle2KeyTexts(prod.id);
         els.textDerivedInfo.innerHTML = `
-          <span class="derived-chip">共 <strong>${letters.length}</strong> 顆連排按鍵：<strong>${letters.join(' · ')}</strong></span>
+          <span class="derived-chip">共 <strong>${letters.length}</strong> 顆連排按鍵：<strong>${escapeHtml(letters.join(' · '))}</strong></span>
         `;
       } else {
         els.textDerivedInfo.innerHTML = '';
@@ -427,7 +461,7 @@
 
     const hasNonAscii = /[^\x20-\x7E]/.test(val);
     if (hasNonAscii) {
-      els.textWarning.textContent = '提示：建議使用英文字母或數字，3D 立體成型效果最佳。';
+      els.textWarning.textContent = '中文與符號可輸入；特殊字形的預覽效果依裝置字型支援為準。';
       els.textWarning.classList.remove('hidden');
     } else {
       els.textWarning.classList.add('hidden');
@@ -442,12 +476,12 @@
     els.style1KeyTextFields.innerHTML = state.buttonTextsByProduct[product.id].map((char, index) => `
       <div class="style1-key-text-field">
         <label for="style1-key-text-${index}">按鍵 ${index + 1}</label>
-        <input id="style1-key-text-${index}" type="text" maxlength="1" value="${char}" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="按鍵 ${index + 1} 文字">
+        <input id="style1-key-text-${index}" type="text" maxlength="8" value="${escapeHtml(char)}" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="按鍵 ${index + 1} 文字">
       </div>
     `).join('');
     els.style1KeyTextFields.querySelectorAll('input').forEach((input, index) => {
       input.addEventListener('input', () => {
-        const char = input.value.replace(/[^a-z0-9]/gi, '').charAt(0).toUpperCase();
+        const char = firstKeyText(input.value);
         state.buttonTextsByProduct[product.id][index] = char;
         if (input.value !== char) input.value = char;
         state.initialByProduct[product.id] = state.buttonTextsByProduct[product.id][0] || 'J';
@@ -515,7 +549,7 @@
       els.componentTabs.appendChild(btn);
     });
     if (showKeySelector && els.keyColorSelector) {
-      const chars = (state.textByProduct[prod.id] || prod.textConfig.defaultText).replace(/\s+/g, '').toUpperCase().split('');
+      const chars = getStyle2KeyTexts(prod.id);
       const addModeRow = (layerId, labelText, mode, selectionArray, modeStateKey) => {
         const isActiveLayer = activeLayerId === layerId;
         const currentSwatch = swatchesByCode[state.selections[prod.id][layerId]] || config.swatches[0];
@@ -710,8 +744,8 @@
       if (enteredText !== '(None)') lines.push(`按鍵文字 Key letters: ${keyTexts.join(' · ')}`);
       lines.push(`按鍵顆數 Button count: ${state.buttonCountByProduct[prod.id] || 1} 顆（底座與鍵帽配色統一；鍵帽文字白色）`);
     } else if (prod.renderType === 'style2' && enteredText !== '(None)') {
-      const letters = enteredText.replace(/\s+/g, '').toUpperCase();
-      lines.push(`按鍵顆數 Keys: ${letters.length} 顆 (${letters.split('').join('-')})`);
+      const letters = getStyle2KeyTexts(prod.id);
+      lines.push(`按鍵顆數 Keys: ${letters.length} 顆 (${letters.join('-')})`);
     }
 
     lines.push(`--- ${paletteTag} ---`);
@@ -727,9 +761,9 @@
       lines.push(`• ${layer.labelZh} (${layer.label}): #${sw.code} ${sw.name}${zhPart}`);
     });
     if (prod.renderType === 'style2') {
-      const letters = (state.textByProduct[prod.id] || prod.textConfig.defaultText).replace(/\s+/g, '').toUpperCase();
+      const letters = getStyle2KeyTexts(prod.id);
       const swatchesByCode = getSwatchesByCode();
-      letters.split('').forEach((char, index) => {
+      letters.forEach((char, index) => {
         const baseCode = state.baseSelections[prod.id]?.[index] || state.selections[prod.id].buttonShell;
         const baseSwatch = swatchesByCode[baseCode];
         if (baseSwatch) lines.push(`• 按鍵 ${index + 1} ${char} 底座: #${baseSwatch.code} ${baseSwatch.name}${baseSwatch.nameZh ? ` (${baseSwatch.nameZh})` : ''}`);
@@ -772,8 +806,8 @@
       els.specSummaryList.appendChild(row);
     }
     if (prod.renderType === 'style2') {
-      const letters = (state.textByProduct[prod.id] || prod.textConfig.defaultText).replace(/\s+/g, '').toUpperCase();
-      letters.split('').forEach((char, index) => {
+      const letters = getStyle2KeyTexts(prod.id);
+      letters.forEach((char, index) => {
         [
           { label: '底座', code: state.baseSelections[prod.id]?.[index] || state.selections[prod.id].buttonShell },
           { label: '鍵帽', code: state.keySelections[prod.id]?.[index] || state.selections[prod.id].buttonCap }
@@ -781,7 +815,7 @@
           const sw = swatchesByCode[item.code] || { code: item.code, name: 'Unknown', nameZh: '', hex: '#ccc' };
           const row = document.createElement('div');
           row.className = 'spec-row';
-          row.innerHTML = `<span class="spec-dot" style="background:${sw.hex}"></span><div class="spec-row-info"><div class="spec-row-part">按鍵 ${index + 1} · ${char} ${item.label}</div><div class="spec-row-val">#${sw.code} ${sw.name} ${sw.nameZh || ''}</div></div>`;
+          row.innerHTML = `<span class="spec-dot" style="background:${sw.hex}"></span><div class="spec-row-info"><div class="spec-row-part">按鍵 ${index + 1} · ${escapeHtml(char)} ${item.label}</div><div class="spec-row-val">#${sw.code} ${sw.name} ${sw.nameZh || ''}</div></div>`;
           els.specSummaryList.appendChild(row);
         });
       });
@@ -868,7 +902,7 @@
     if (prod.renderType === 'style1') {
       url.searchParams.set('i', state.initialByProduct[prod.id] || 'J');
       url.searchParams.set('n', String(state.buttonCountByProduct[prod.id] || 1));
-      url.searchParams.set('q', (state.buttonTextsByProduct[prod.id] || ['J']).join(','));
+      url.searchParams.set('q', JSON.stringify(state.buttonTextsByProduct[prod.id] || ['J']));
     }
     const colorPairs = prod.layers.map((l) => `${l.id}:${state.selections[prod.id][l.id]}`).join(',');
     url.searchParams.set('c', colorPairs);
@@ -900,11 +934,13 @@
 
   els.textInput.addEventListener('input', () => {
     const prod = getActiveProduct();
-    state.textByProduct[prod.id] = els.textInput.value.slice(0, prod.textConfig.maxLength);
+    const nextText = splitGraphemes(els.textInput.value).slice(0, prod.textConfig.maxLength).join('');
+    state.textByProduct[prod.id] = nextText;
+    if (els.textInput.value !== nextText) els.textInput.value = nextText;
     syncKeySelections(prod.id);
     syncBaseSelections(prod.id);
     if (prod.renderType === 'style2') {
-      const count = (state.textByProduct[prod.id] || prod.textConfig.defaultText).replace(/\s+/g, '').length;
+      const count = getStyle2KeyTexts(prod.id).length;
       if (state.activeKeyIndexByProduct[prod.id] >= count) {
         const mode = state.activeLayerByProduct[prod.id] === 'buttonShell'
           ? state.baseColorModeByProduct[prod.id]
@@ -963,7 +999,7 @@
       state.selections[prod.id][layer.id] = rand.code;
     });
     if (prod.renderType === 'style2') {
-      const count = (state.textByProduct[prod.id] || prod.textConfig.defaultText).replace(/\s+/g, '').length;
+      const count = getStyle2KeyTexts(prod.id).length;
       state.keySelections[prod.id] = Array.from({ length: count }, () => state.selections[prod.id].buttonCap);
       state.baseSelections[prod.id] = Array.from({ length: count }, () => state.selections[prod.id].buttonShell);
       state.keyColorModeByProduct[prod.id] = 'uniform';
@@ -1650,7 +1686,7 @@
         state.activeProductId = prod.id;
         state.selections[prod.id][layer.id] = select.value;
         if (prod.renderType === 'style2' && (layer.id === 'buttonShell' || layer.id === 'buttonCap')) {
-          const count = (state.textByProduct[prod.id] || prod.textConfig.defaultText).replace(/\s+/g, '').length;
+          const count = getStyle2KeyTexts(prod.id).length;
           if (layer.id === 'buttonShell') {
             state.baseSelections[prod.id] = Array.from({ length: count }, () => select.value);
             state.baseColorModeByProduct[prod.id] = 'uniform';
