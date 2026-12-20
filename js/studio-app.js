@@ -54,7 +54,7 @@
   function getStyle2KeyTexts(productId) {
     const product = config.products[productId];
     const value = state.textByProduct[productId] || product?.textConfig.defaultText || '';
-    return splitKeyTexts(value).map((char) => char.toLocaleUpperCase());
+    return splitKeyTexts(value);
   }
 
   function escapeHtml(value) {
@@ -432,7 +432,7 @@
 
     els.textInput.maxLength = tc.maxLength * 8;
     els.textInput.placeholder = tc.placeholder;
-    els.textInput.setAttribute('autocapitalize', tc.uppercaseOnly ? 'characters' : 'words');
+    els.textInput.setAttribute('autocapitalize', prod.renderType === 'style2' ? 'off' : (tc.uppercaseOnly ? 'characters' : 'words'));
     if (els.textInput.value !== val) {
       els.textInput.value = val;
     }
@@ -478,7 +478,7 @@
     els.style1KeyTextFields.innerHTML = state.buttonTextsByProduct[product.id].map((char, index) => `
       <div class="style1-key-text-field">
         <label for="style1-key-text-${index}">按鍵 ${index + 1}</label>
-        <input id="style1-key-text-${index}" type="text" maxlength="8" value="${escapeHtml(char)}" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="按鍵 ${index + 1} 文字">
+        <input id="style1-key-text-${index}" type="text" maxlength="8" value="${escapeHtml(char)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="按鍵 ${index + 1} 文字">
       </div>
     `).join('');
     els.style1KeyTextFields.querySelectorAll('input').forEach((input, index) => {
