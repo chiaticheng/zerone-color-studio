@@ -58,8 +58,8 @@ window.ZERONE_DEFAULT_CONFIG = {
       nameZh: '字首按鍵 + 名牌款',
       shortLabel: '款式一 · 字首按鍵+名牌款',
       shortLabelZh: '圖一款式・名牌與字首按鍵組',
-      subtitle: 'Bubble contour nameplate paired with an initial-letter clicker keychain',
-      subtitleZh: '立體輪廓英文名牌 ＋ 單顆字首按鍵鑰匙圈組合',
+      subtitle: 'Bubble contour nameplate paired with customizable initial-letter clicker buttons',
+      subtitleZh: '立體輪廓英文名牌 ＋ 可增減字首按鍵組合',
       renderType: 'style1',
       isProcedural: true,
       canvasSize: 1000,
@@ -172,3 +172,4 @@ window.ZERONE_DEFAULT_CONFIG = {
     }
   }
 };
+
