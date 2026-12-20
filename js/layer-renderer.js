@@ -651,7 +651,7 @@
    * Renders Style 1: 字首按鍵 + 名牌款 (Bubble Nameplate on top + Initial Button Keychain below)
    */
   function renderStyle1(ctx, options) {
-    const { product, selections, text, initial, buttonCount = 1, buttonTexts = [], swatchesByCode, size } = options;
+    const { product, selections, keySelections, baseSelections, text, initial, buttonCount = 1, buttonTexts = [], swatchesByCode, size } = options;
     const scale = size / 1000;
     const getHex = (id, def) => (swatchesByCode[selections[id]] ? swatchesByCode[selections[id]].hex : def);
     const nameplateBase = product.layers.find((layer) => layer.id === 'nameplateBase');
@@ -686,8 +686,8 @@
         cx: firstCenter + index * (unitSize + gap),
         cy: 690 * scale,
         size: unitSize,
-        shellHex: getHex('buttonShell', '#9879D7'),
-        capHex: getHex('buttonCap', '#87D8F5'),
+        shellHex: swatchesByCode[baseSelections?.[index]]?.hex || getHex('buttonShell', '#9879D7'),
+        capHex: swatchesByCode[keySelections?.[index]]?.hex || getHex('buttonCap', '#87D8F5'),
         textHex: '#FFFFFF',
         char: keyText,
         hasLeftLoop: index === 0,
@@ -770,7 +770,7 @@
     }
 
     if (product.renderType === 'style1') {
-      renderStyle1(ctx, { product, selections, text, initial, buttonCount, buttonTexts, swatchesByCode, size });
+      renderStyle1(ctx, { product, selections, keySelections, baseSelections, text, initial, buttonCount, buttonTexts, swatchesByCode, size });
       return;
     }
     if (product.renderType === 'style2') {
@@ -868,11 +868,13 @@
 
     const W = 1200;
     const orderedControls = [...product.layers]
-      .filter((layer) => !(product.renderType === 'style2' && ['buttonShell', 'buttonCap'].includes(layer.id)))
+      .filter((layer) => !(['style1', 'style2'].includes(product.renderType) && ['buttonShell', 'buttonCap'].includes(layer.id)))
       .sort((a, b) => (a.controlOrder || 99) - (b.controlOrder || 99));
     const specControls = [...orderedControls];
-    if (product.renderType === 'style2') {
-      const chars = splitKeyTexts(text || product.textConfig.defaultText).map((char) => char.toLocaleUpperCase());
+    if (['style1', 'style2'].includes(product.renderType)) {
+      const chars = product.renderType === 'style1'
+        ? Array.from({ length: buttonCount }, (_, index) => buttonTexts[index] || splitKeyTexts(initial || 'J')[0] || 'J')
+        : splitKeyTexts(text || product.textConfig.defaultText).map((char) => char.toLocaleUpperCase());
       chars.forEach((char, index) => {
         specControls.push({
           id: `keyBase${index}`,
