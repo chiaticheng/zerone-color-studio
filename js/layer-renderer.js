@@ -704,7 +704,7 @@
     const scale = size / 1000;
     const getHex = (id, def) => (swatchesByCode[selections[id]] ? swatchesByCode[selections[id]].hex : def);
 
-    const chars = splitKeyTexts(text || 'JASON').map((char) => char.toLocaleUpperCase());
+    const chars = splitKeyTexts(text || 'JASON');
     const n = chars.length;
 
     const shellHex = getHex('buttonShell', '#E5BF9A');
@@ -874,7 +874,7 @@
     if (['style1', 'style2'].includes(product.renderType)) {
       const chars = product.renderType === 'style1'
         ? Array.from({ length: buttonCount }, (_, index) => buttonTexts[index] || splitKeyTexts(initial || 'J')[0] || 'J')
-        : splitKeyTexts(text || product.textConfig.defaultText).map((char) => char.toLocaleUpperCase());
+        : splitKeyTexts(text || product.textConfig.defaultText);
       chars.forEach((char, index) => {
         specControls.push({
           id: `keyBase${index}`,
@@ -1036,7 +1036,7 @@
       const keyLetters = Array.from({ length: buttonCount }, (_, index) => buttonTexts[index] || initChar).join('-');
       displayTxt = `${cleanTxt || '(None)'}  ·  按鍵 ${keyLetters}  ·  ${buttonCount} 顆`;
     } else if (cleanTxt && product.renderType === 'style2') {
-      const keyTexts = splitKeyTexts(cleanTxt).map((char) => char.toLocaleUpperCase());
+      const keyTexts = splitKeyTexts(cleanTxt);
       displayTxt = `${keyTexts.join('')}  ·  ${keyTexts.length} 顆按鍵`;
     }
 
