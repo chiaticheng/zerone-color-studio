@@ -10,6 +10,18 @@
   const tintedCache = new Map();
   const MAX_TINT_CACHE = 80;
 
+  function splitGraphemes(value) {
+    const text = String(value ?? '').normalize('NFC');
+    if (typeof Intl.Segmenter === 'function') {
+      return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), (part) => part.segment);
+    }
+    return Array.from(text);
+  }
+
+  function splitKeyTexts(value) {
+    return splitGraphemes(String(value ?? '').replace(/\s/gu, ''));
+  }
+
   function parseHex(hex) {
     const clean = String(hex || '#FFFFFF').replace('#', '').trim();
     const full = clean.length === 3
@@ -645,7 +657,7 @@
     const nameplateBase = product.layers.find((layer) => layer.id === 'nameplateBase');
 
     const cleanName = String(text || '').trim() || 'Justin';
-    const firstChar = String(initial || 'J').replace(/\s+/g, '').charAt(0).toUpperCase() || 'J';
+    const firstChar = splitKeyTexts(initial || 'J')[0]?.toLocaleUpperCase() || 'J';
 
     // Top: Bubble Nameplate
     drawBubbleNameplate(ctx, {
@@ -669,7 +681,7 @@
     const totalWidth = loopOverhang + count * unitSize + Math.max(0, count - 1) * gap;
     const firstCenter = (size - totalWidth) / 2 + loopOverhang + unitSize / 2;
     for (let index = 0; index < count; index++) {
-      const keyText = String(buttonTexts[index] || (index === 0 ? firstChar : firstChar)).replace(/[^a-z0-9]/gi, '').charAt(0).toUpperCase() || firstChar;
+      const keyText = splitKeyTexts(buttonTexts[index] || firstChar)[0] || firstChar;
       drawButtonUnit(ctx, {
         cx: firstCenter + index * (unitSize + gap),
         cy: 690 * scale,
@@ -692,8 +704,7 @@
     const scale = size / 1000;
     const getHex = (id, def) => (swatchesByCode[selections[id]] ? swatchesByCode[selections[id]].hex : def);
 
-    const raw = String(text || '').replace(/\s+/g, '').toUpperCase();
-    const chars = raw ? raw.split('') : ['J', 'A', 'S', 'O', 'N'];
+    const chars = splitKeyTexts(text || 'JASON').map((char) => char.toLocaleUpperCase());
     const n = chars.length;
 
     const shellHex = getHex('buttonShell', '#E5BF9A');
@@ -861,8 +872,8 @@
       .sort((a, b) => (a.controlOrder || 99) - (b.controlOrder || 99));
     const specControls = [...orderedControls];
     if (product.renderType === 'style2') {
-      const chars = String(text || product.textConfig.defaultText).replace(/\s+/g, '').toUpperCase();
-      chars.split('').forEach((char, index) => {
+      const chars = splitKeyTexts(text || product.textConfig.defaultText).map((char) => char.toLocaleUpperCase());
+      chars.forEach((char, index) => {
         specControls.push({
           id: `keyBase${index}`,
           label: `Base ${index + 1} · ${char}`,
@@ -1019,12 +1030,12 @@
     const cleanTxt = String(text || '').trim();
     let displayTxt = cleanTxt || '(None)';
     if (product.renderType === 'style1') {
-      const initChar = String(initial || 'J').replace(/\s+/g, '').charAt(0).toUpperCase();
+      const initChar = splitKeyTexts(initial || 'J')[0]?.toLocaleUpperCase() || 'J';
       const keyLetters = Array.from({ length: buttonCount }, (_, index) => buttonTexts[index] || initChar).join('-');
       displayTxt = `${cleanTxt || '(None)'}  ·  按鍵 ${keyLetters}  ·  ${buttonCount} 顆`;
     } else if (cleanTxt && product.renderType === 'style2') {
-      const noSpace = cleanTxt.replace(/\s+/g, '').toUpperCase();
-      displayTxt = `${noSpace}  ·  ${noSpace.length} 顆按鍵`;
+      const keyTexts = splitKeyTexts(cleanTxt).map((char) => char.toLocaleUpperCase());
+      displayTxt = `${keyTexts.join('')}  ·  ${keyTexts.length} 顆按鍵`;
     }
 
     ctx.textAlign = 'right';
