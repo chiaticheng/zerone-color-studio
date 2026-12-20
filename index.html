@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/studio.css?v=mobile-png-2">
+  <link rel="stylesheet" href="css/studio.css?v=style1-multikey-1">
 </head>
 <body>
   <!-- Top Studio Header -->
@@ -78,7 +78,7 @@
           <span class="product-tab-text">
             <span class="style-num-badge">款式一</span>
             <strong>字首按鍵 + 名牌款</strong>
-            <small>圖一款式・立體名牌 ＋ 單顆字首按鍵</small>
+            <small>圖一款式・立體名牌 ＋ 可增減字首按鍵</small>
           </span>
         </button>
 
@@ -172,10 +172,19 @@
             >
             <button type="button" id="clear-text-btn" class="clear-input-btn" aria-label="Clear text" title="Clear text">✕</button>
           </div>
-          <div id="initial-input-group" class="initial-input-group hidden">
-            <label for="custom-initial-input">按鍵字首</label>
-            <input type="text" id="custom-initial-input" maxlength="1" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="獨立設定按鍵字首">
-            <span>此字母獨立於名牌文字設定</span>
+          <div id="style1-key-text-group" class="style1-key-text-group hidden">
+            <span class="style1-key-text-label">按鍵文字</span>
+            <div id="style1-key-text-fields" class="style1-key-text-fields"></div>
+            <span class="style1-key-text-hint">每顆按鍵可輸入不同英文字母，名牌文字不會影響此設定。</span>
+          </div>
+          <div id="style1-key-count-group" class="style1-key-count-group hidden">
+            <span class="style1-key-count-label">按鍵顆數</span>
+            <div class="style1-key-count-control" aria-label="設定按鍵顆數">
+              <button type="button" id="style1-key-count-minus" aria-label="減少按鍵">−</button>
+              <output id="style1-key-count-value" aria-live="polite">1 顆</output>
+              <button type="button" id="style1-key-count-plus" aria-label="增加按鍵">＋</button>
+            </div>
+            <span class="style1-key-count-hint">每顆使用相同字首與配色，鍵帽文字為白色</span>
           </div>
           <div id="text-derived-info" class="text-derived-info"></div>
           <p id="text-helper" class="field-hint">輸入英文名字（如 Justin）</p>
@@ -425,8 +434,8 @@
   <!-- Scripts -->
   <script src="js/sample-layers-data.js"></script>
   <script src="js/studio-config.js"></script>
-  <script src="js/layer-renderer.js"></script>
-  <script src="js/studio-app.js?v=mobile-png-3"></script>
+  <script src="js/layer-renderer.js?v=style1-multikey-1"></script>
+  <script src="js/studio-app.js?v=style1-multikey-1"></script>
 </body>
 </html>
 
