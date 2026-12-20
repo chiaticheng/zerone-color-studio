@@ -639,7 +639,7 @@
    * Renders Style 1: 字首按鍵 + 名牌款 (Bubble Nameplate on top + Initial Button Keychain below)
    */
   function renderStyle1(ctx, options) {
-    const { product, selections, text, initial, swatchesByCode, size } = options;
+    const { product, selections, text, initial, buttonCount = 1, buttonTexts = [], swatchesByCode, size } = options;
     const scale = size / 1000;
     const getHex = (id, def) => (swatchesByCode[selections[id]] ? swatchesByCode[selections[id]].hex : def);
     const nameplateBase = product.layers.find((layer) => layer.id === 'nameplateBase');
@@ -658,18 +658,30 @@
       canvasSize: size
     });
 
-    // Bottom: Single Initial Clicker Button Keychain
-    drawButtonUnit(ctx, {
-      cx: 525 * scale,
-      cy: 690 * scale,
-      size: 445 * scale,
-      shellHex: getHex('buttonShell', '#9879D7'),
-      capHex: getHex('buttonCap', '#87D8F5'),
-      textHex: '#FFFFFF',
-      char: firstChar,
-      hasLeftLoop: true,
-      canvasSize: size
-    });
+    // Bottom: one or more matching initial clicker buttons.
+    const count = Math.max(1, Math.min(6, Math.round(Number(buttonCount) || 1)));
+    const usableWidth = 930 * scale;
+    const loopRatio = 0.21;
+    const gapRatio = 0.035;
+    const unitSize = Math.min(445 * scale, usableWidth / (loopRatio + count + Math.max(0, count - 1) * gapRatio));
+    const gap = unitSize * gapRatio;
+    const loopOverhang = unitSize * loopRatio;
+    const totalWidth = loopOverhang + count * unitSize + Math.max(0, count - 1) * gap;
+    const firstCenter = (size - totalWidth) / 2 + loopOverhang + unitSize / 2;
+    for (let index = 0; index < count; index++) {
+      const keyText = String(buttonTexts[index] || (index === 0 ? firstChar : firstChar)).replace(/[^a-z0-9]/gi, '').charAt(0).toUpperCase() || firstChar;
+      drawButtonUnit(ctx, {
+        cx: firstCenter + index * (unitSize + gap),
+        cy: 690 * scale,
+        size: unitSize,
+        shellHex: getHex('buttonShell', '#9879D7'),
+        capHex: getHex('buttonCap', '#87D8F5'),
+        textHex: '#FFFFFF',
+        char: keyText,
+        hasLeftLoop: index === 0,
+        canvasSize: size
+      });
+    }
   }
 
   /**
@@ -736,7 +748,7 @@
    * Renders the full 2D layered product composition onto a target canvas.
    */
   async function renderProductToCanvas(canvas, options) {
-    const { product, selections, keySelections, baseSelections, initial, text, swatchesByCode, size = 1000, clear = true } = options;
+    const { product, selections, keySelections, baseSelections, initial, buttonCount = 1, buttonTexts = [], text, swatchesByCode, size = 1000, clear = true } = options;
     const ctx = canvas.getContext('2d');
     if (canvas.width !== size || canvas.height !== size) {
       canvas.width = size;
@@ -747,7 +759,7 @@
     }
 
     if (product.renderType === 'style1') {
-      renderStyle1(ctx, { product, selections, text, initial, swatchesByCode, size });
+      renderStyle1(ctx, { product, selections, text, initial, buttonCount, buttonTexts, swatchesByCode, size });
       return;
     }
     if (product.renderType === 'style2') {
@@ -817,6 +829,8 @@
       keySelections,
       baseSelections,
       initial,
+      buttonCount = 1,
+      buttonTexts = [],
       text,
       swatchesByCode,
       catalogMode,
@@ -831,6 +845,8 @@
         keySelections,
         baseSelections,
         initial,
+        buttonCount,
+        buttonTexts,
         text,
         swatchesByCode,
         size: 1000,
@@ -974,6 +990,8 @@
       keySelections,
       baseSelections,
       initial,
+      buttonCount,
+      buttonTexts,
       text,
       swatchesByCode,
       size: 760,
@@ -1000,9 +1018,10 @@
 
     const cleanTxt = String(text || '').trim();
     let displayTxt = cleanTxt || '(None)';
-    if (cleanTxt && product.renderType === 'style1') {
+    if (product.renderType === 'style1') {
       const initChar = String(initial || 'J').replace(/\s+/g, '').charAt(0).toUpperCase();
-      displayTxt = `${cleanTxt}  ·  字首 ${initChar}`;
+      const keyLetters = Array.from({ length: buttonCount }, (_, index) => buttonTexts[index] || initChar).join('-');
+      displayTxt = `${cleanTxt || '(None)'}  ·  按鍵 ${keyLetters}  ·  ${buttonCount} 顆`;
     } else if (cleanTxt && product.renderType === 'style2') {
       const noSpace = cleanTxt.replace(/\s+/g, '').toUpperCase();
       displayTxt = `${noSpace}  ·  ${noSpace.length} 顆按鍵`;
