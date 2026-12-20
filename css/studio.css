@@ -642,7 +642,6 @@ button {
   font-size: 1rem;
   font-weight: 800;
   text-align: center;
-  text-transform: uppercase;
 }
 
 .initial-input-group span {
@@ -750,7 +749,6 @@ button {
   font-size: 1rem;
   font-weight: 800;
   text-align: center;
-  text-transform: uppercase;
 }
 
 .style1-key-text-field input:focus {
