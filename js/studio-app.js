@@ -439,7 +439,9 @@
     els.textCounter.textContent = `${splitGraphemes(val).length} / ${tc.maxLength}`;
     els.textHelper.textContent = prod.renderType === 'style1'
       ? '輸入英文名字供名牌顯示；下方可逐顆設定按鍵文字。'
-      : tc.hint;
+      : prod.renderType === 'style2'
+        ? '輸入按鍵文字，可使用中文、英文字母或鍵盤符號；每個字元會自動生成一顆連排按鍵。'
+        : tc.hint;
 
     if (els.textDerivedInfo) {
       const clean = val.trim();
