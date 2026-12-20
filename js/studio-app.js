@@ -105,6 +105,8 @@
     selections: {},
     keySelections: {},
     baseSelections: {},
+    buttonCountByProduct: {},
+    buttonTextsByProduct: {},
     textByProduct: {},
     initialByProduct: {},
     setupAssetProduct: defaultProductId,
@@ -162,6 +164,8 @@
     state.activeKeyIndexByProduct[pid] = null;
     state.keyColorModeByProduct[pid] = 'uniform';
     state.baseColorModeByProduct[pid] = 'uniform';
+    state.buttonCountByProduct[pid] = 1;
+    state.buttonTextsByProduct[pid] = [state.initialByProduct[pid]];
     initDefaultSelections(pid);
   });
 
@@ -182,6 +186,17 @@
       const initial = params.get('i');
       if (targetProd === 'style1' && initial !== null) {
         state.initialByProduct[targetProd] = initial.trim().charAt(0).toUpperCase() || getNameplateInitial(targetProd);
+      }
+      const buttonCount = Number(params.get('n'));
+      if (targetProd === 'style1' && Number.isFinite(buttonCount)) {
+        state.buttonCountByProduct[targetProd] = Math.max(1, Math.min(6, Math.round(buttonCount)));
+      }
+      if (targetProd === 'style1') {
+        const count = state.buttonCountByProduct[targetProd] || 1;
+        const keyTexts = params.get('q');
+        const parsedTexts = keyTexts === null ? [] : keyTexts.split(',').map((value) => value.replace(/[^a-z0-9]/gi, '').charAt(0).toUpperCase());
+        state.buttonTextsByProduct[targetProd] = Array.from({ length: count }, (_, index) => parsedTexts[index] || state.initialByProduct[targetProd] || 'J');
+        state.initialByProduct[targetProd] = state.buttonTextsByProduct[targetProd][0] || 'J';
       }
       const c = params.get('c');
       if (c) {
@@ -233,8 +248,12 @@
     randomizeBtn: document.getElementById('randomize-btn'),
     resetProductBtn: document.getElementById('reset-product-btn'),
     textInput: document.getElementById('custom-text-input'),
-    initialInputGroup: document.getElementById('initial-input-group'),
-    initialInput: document.getElementById('custom-initial-input'),
+    style1KeyTextGroup: document.getElementById('style1-key-text-group'),
+    style1KeyTextFields: document.getElementById('style1-key-text-fields'),
+    style1KeyCountGroup: document.getElementById('style1-key-count-group'),
+    style1KeyCountValue: document.getElementById('style1-key-count-value'),
+    style1KeyCountMinus: document.getElementById('style1-key-count-minus'),
+    style1KeyCountPlus: document.getElementById('style1-key-count-plus'),
     clearTextBtn: document.getElementById('clear-text-btn'),
     textCounter: document.getElementById('text-counter'),
     textDerivedInfo: document.getElementById('text-derived-info'),
@@ -368,10 +387,14 @@
     const prod = getActiveProduct();
     const tc = prod.textConfig;
     const val = state.textByProduct[prod.id] ?? '';
-    const initialChar = state.initialByProduct[prod.id] || getNameplateInitial(prod.id);
+    const buttonCount = state.buttonCountByProduct[prod.id] || 1;
+    const keyTexts = Array.from({ length: buttonCount }, (_, index) => state.buttonTextsByProduct[prod.id]?.[index] || state.initialByProduct[prod.id] || 'J');
 
-    if (els.initialInputGroup) els.initialInputGroup.classList.toggle('hidden', prod.renderType !== 'style1');
-    if (els.initialInput && els.initialInput.value !== initialChar) els.initialInput.value = initialChar;
+    if (els.style1KeyTextGroup) els.style1KeyTextGroup.classList.toggle('hidden', prod.renderType !== 'style1');
+    if (els.style1KeyCountGroup) els.style1KeyCountGroup.classList.toggle('hidden', prod.renderType !== 'style1');
+    if (els.style1KeyCountValue) els.style1KeyCountValue.textContent = `${buttonCount} 顆`;
+    if (els.style1KeyCountMinus) els.style1KeyCountMinus.disabled = buttonCount <= 1;
+    if (els.style1KeyCountPlus) els.style1KeyCountPlus.disabled = buttonCount >= 6;
 
     els.textInput.maxLength = tc.maxLength;
     els.textInput.placeholder = tc.placeholder;
@@ -381,7 +404,7 @@
     }
     els.textCounter.textContent = `${val.length} / ${tc.maxLength}`;
     els.textHelper.textContent = prod.renderType === 'style1'
-      ? '輸入英文名字供名牌顯示；按鍵字首可在下方獨立設定，不會隨名牌文字變動。'
+      ? '輸入英文名字供名牌顯示；下方可逐顆設定按鍵文字。'
       : tc.hint;
 
     if (els.textDerivedInfo) {
@@ -390,7 +413,7 @@
         const displayName = clean || tc.defaultText;
         els.textDerivedInfo.innerHTML = `
           <span class="derived-chip">名牌文字：<strong>${displayName}</strong></span>
-          <span class="derived-chip">按鍵字首：<strong>${initialChar}</strong></span>
+          <span class="derived-chip">按鍵文字：<strong>${keyTexts.join(' · ')}</strong></span>
         `;
       } else if (prod.renderType === 'style2') {
         const letters = (clean || tc.defaultText).replace(/\s+/g, '').toUpperCase().split('');
@@ -409,6 +432,30 @@
     } else {
       els.textWarning.classList.add('hidden');
     }
+  }
+
+  function renderStyle1KeyTextFields(product = getActiveProduct()) {
+    if (product.renderType !== 'style1' || !els.style1KeyTextFields) return;
+    const count = state.buttonCountByProduct[product.id] || 1;
+    const values = state.buttonTextsByProduct[product.id] || [];
+    state.buttonTextsByProduct[product.id] = Array.from({ length: count }, (_, index) => values[index] || state.initialByProduct[product.id] || 'J');
+    els.style1KeyTextFields.innerHTML = state.buttonTextsByProduct[product.id].map((char, index) => `
+      <div class="style1-key-text-field">
+        <label for="style1-key-text-${index}">按鍵 ${index + 1}</label>
+        <input id="style1-key-text-${index}" type="text" maxlength="1" value="${char}" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="按鍵 ${index + 1} 文字">
+      </div>
+    `).join('');
+    els.style1KeyTextFields.querySelectorAll('input').forEach((input, index) => {
+      input.addEventListener('input', () => {
+        const char = input.value.replace(/[^a-z0-9]/gi, '').charAt(0).toUpperCase();
+        state.buttonTextsByProduct[product.id][index] = char;
+        if (input.value !== char) input.value = char;
+        state.initialByProduct[product.id] = state.buttonTextsByProduct[product.id][0] || 'J';
+        renderTextInput();
+        renderSpecification();
+        schedulePreviewRender();
+      });
+    });
   }
 
   function renderComponentTabs() {
@@ -658,9 +705,10 @@
       `客製名稱 Name: ${enteredText}`
     ];
 
-    if (prod.renderType === 'style1' && enteredText !== '(None)') {
-      const initChar = state.initialByProduct[prod.id] || 'J';
-      lines.push(`按鍵字首 Initial: ${initChar}`);
+    if (prod.renderType === 'style1') {
+      const keyTexts = state.buttonTextsByProduct[prod.id] || [state.initialByProduct[prod.id] || 'J'];
+      if (enteredText !== '(None)') lines.push(`按鍵文字 Key letters: ${keyTexts.join(' · ')}`);
+      lines.push(`按鍵顆數 Button count: ${state.buttonCountByProduct[prod.id] || 1} 顆（底座與鍵帽配色統一；鍵帽文字白色）`);
     } else if (prod.renderType === 'style2' && enteredText !== '(None)') {
       const letters = enteredText.replace(/\s+/g, '').toUpperCase();
       lines.push(`按鍵顆數 Keys: ${letters.length} 顆 (${letters.split('').join('-')})`);
@@ -716,6 +764,13 @@
       `;
       els.specSummaryList.appendChild(row);
     });
+    if (prod.renderType === 'style1') {
+      const count = state.buttonCountByProduct[prod.id] || 1;
+      const row = document.createElement('div');
+      row.className = 'spec-row';
+      row.innerHTML = `<span class="spec-dot" style="background:var(--brand-orange-soft);color:var(--brand-orange-hover);display:grid;place-items:center;font-weight:800;">${count}</span><div class="spec-row-info"><div class="spec-row-part">按鍵顆數 · Button Count</div><div class="spec-row-val">${count} 顆（按鍵文字可個別設定；底座與鍵帽配色統一，文字白色）</div></div>`;
+      els.specSummaryList.appendChild(row);
+    }
     if (prod.renderType === 'style2') {
       const letters = (state.textByProduct[prod.id] || prod.textConfig.defaultText).replace(/\s+/g, '').toUpperCase();
       letters.split('').forEach((char, index) => {
@@ -749,6 +804,8 @@
         keySelections: state.keySelections[prod.id],
         baseSelections: state.baseSelections[prod.id],
         initial: state.initialByProduct[prod.id],
+        buttonCount: state.buttonCountByProduct[prod.id] || 1,
+        buttonTexts: state.buttonTextsByProduct[prod.id],
         text,
         swatchesByCode,
         size: 1000,
@@ -768,6 +825,7 @@
     updateCatalogLabels();
     renderProductSwitcher();
     renderTextInput();
+    renderStyle1KeyTextFields();
     renderComponentTabs();
     renderActiveComponentBar();
     renderSwatchGrid();
@@ -807,7 +865,11 @@
     const url = new URL(window.location.href);
     url.searchParams.set('p', prod.id);
     url.searchParams.set('t', state.textByProduct[prod.id] || '');
-    if (prod.renderType === 'style1') url.searchParams.set('i', state.initialByProduct[prod.id] || 'J');
+    if (prod.renderType === 'style1') {
+      url.searchParams.set('i', state.initialByProduct[prod.id] || 'J');
+      url.searchParams.set('n', String(state.buttonCountByProduct[prod.id] || 1));
+      url.searchParams.set('q', (state.buttonTextsByProduct[prod.id] || ['J']).join(','));
+    }
     const colorPairs = prod.layers.map((l) => `${l.id}:${state.selections[prod.id][l.id]}`).join(',');
     url.searchParams.set('c', colorPairs);
     if (prod.renderType === 'style2') {
@@ -858,24 +920,22 @@
     schedulePreviewRender();
   });
 
-  els.initialInput.addEventListener('focus', () => {
-    requestAnimationFrame(() => els.initialInput.select());
-  });
-
-  els.initialInput.addEventListener('input', () => {
+  const changeStyle1ButtonCount = (amount) => {
     const prod = getActiveProduct();
     if (prod.renderType !== 'style1') return;
-    const char = els.initialInput.value.replace(/[^a-z0-9]/gi, '').charAt(0).toUpperCase();
-    const nextInitial = char || getNameplateInitial(prod.id);
-    state.initialByProduct[prod.id] = nextInitial;
-    if (els.initialInput.value !== nextInitial) {
-      els.initialInput.value = nextInitial;
-      els.initialInput.select();
-    }
+    const current = state.buttonCountByProduct[prod.id] || 1;
+    const nextCount = Math.max(1, Math.min(6, current + amount));
+    const currentTexts = state.buttonTextsByProduct[prod.id] || [state.initialByProduct[prod.id] || 'J'];
+    state.buttonCountByProduct[prod.id] = nextCount;
+    state.buttonTextsByProduct[prod.id] = Array.from({ length: nextCount }, (_, index) => currentTexts[index] || currentTexts[currentTexts.length - 1] || 'J');
+    state.initialByProduct[prod.id] = state.buttonTextsByProduct[prod.id][0] || 'J';
     renderTextInput();
+    renderStyle1KeyTextFields(prod);
     renderSpecification();
     schedulePreviewRender();
-  });
+  };
+  els.style1KeyCountMinus.addEventListener('click', () => changeStyle1ButtonCount(-1));
+  els.style1KeyCountPlus.addEventListener('click', () => changeStyle1ButtonCount(1));
 
   els.clearTextBtn.addEventListener('click', () => {
     const prod = getActiveProduct();
@@ -935,9 +995,11 @@
   els.resetProductBtn.addEventListener('click', () => {
     const prod = getActiveProduct();
     state.textByProduct[prod.id] = prod.textConfig.defaultText;
+    if (prod.renderType === 'style1') state.buttonCountByProduct[prod.id] = 1;
     state.initialByProduct[prod.id] = prod.renderType === 'style1'
       ? getNameplateInitial(prod.id)
       : state.initialByProduct[prod.id];
+    if (prod.renderType === 'style1') state.buttonTextsByProduct[prod.id] = [state.initialByProduct[prod.id]];
     state.activeKeyIndexByProduct[prod.id] = null;
     state.keySelections[prod.id] = [];
     state.baseSelections[prod.id] = [];
@@ -974,6 +1036,8 @@
         keySelections: state.keySelections[prod.id],
         baseSelections: state.baseSelections[prod.id],
         initial: state.initialByProduct[prod.id],
+        buttonCount: state.buttonCountByProduct[prod.id] || 1,
+        buttonTexts: state.buttonTextsByProduct[prod.id],
         text,
         swatchesByCode,
         catalogMode: config.catalogMode,
