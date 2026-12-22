@@ -97,12 +97,12 @@
   }
 
   .preview-stage {
-    aspect-ratio: 2.3 / 1;
+    aspect-ratio: 1.5 / 1;
   }
 
   .preview-stage canvas {
-    width: 92%;
-    max-height: 150px;
+    width: 96%;
+    max-height: none;
     object-fit: contain;
   }
 
