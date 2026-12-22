@@ -548,6 +548,67 @@ button {
   color: var(--brand-orange-hover);
 }
 
+.studio-preview-color-codes {
+  display: grid;
+  gap: 5px;
+  margin-top: 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--brand-ivory);
+}
+
+.studio-preview-color-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+.studio-preview-color-label {
+  flex: 0 0 66px;
+  color: var(--text-muted);
+}
+
+.studio-preview-color-values {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.studio-preview-color-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-main);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.studio-preview-color-item .pill-swatch-dot {
+  width: 11px;
+  height: 11px;
+}
+
+.studio-preview-white-note {
+  color: var(--text-muted);
+  font-size: 0.68rem;
+}
+
+.preview-download-btn {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 10px;
+}
+
+#copy-spec-btn {
+  grid-column: 1 / -1;
+}
+
 /* Controls Column Cards */
 .controls-column {
   display: flex;
@@ -1920,7 +1981,28 @@ button {
   }
 
   .preview-column {
-    position: static;
+    position: sticky;
+    top: 66px;
+    z-index: 30;
+    align-self: start;
+  }
+
+  .preview-card {
+    max-height: calc(100dvh - 74px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .preview-stage {
+    height: min(45vw, 320px);
+    max-height: none;
+    aspect-ratio: auto;
+  }
+
+  #product-preview-canvas {
+    width: 96%;
+    height: 96%;
+    object-fit: contain;
   }
 }
 
@@ -1977,8 +2059,66 @@ button {
   }
 
   .preview-stage {
-    max-height: min(92vw, 380px);
+    height: min(58vw, 230px);
+    max-height: none;
+    aspect-ratio: auto;
     border-radius: 13px;
+  }
+
+  #product-preview-canvas {
+    width: 96%;
+    height: 96%;
+    object-fit: contain;
+  }
+
+  .preview-column {
+    position: sticky;
+    top: 62px;
+    z-index: 30;
+    align-self: start;
+  }
+
+  .preview-card {
+    max-height: calc(100dvh - 70px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 8px;
+  }
+
+  .preview-meta-tag {
+    display: none;
+  }
+
+  .preview-footer-meta {
+    margin-top: 6px;
+  }
+
+  .studio-preview-color-codes {
+    max-height: 88px;
+    overflow-y: auto;
+    margin-top: 7px;
+    padding: 7px 8px;
+  }
+
+  .studio-preview-color-label {
+    flex-basis: 54px;
+  }
+
+  .studio-preview-color-row {
+    font-size: 0.68rem;
+  }
+
+  .preview-disclaimer {
+    margin-top: 6px;
+    padding: 6px 8px;
+    font-size: 0.66rem;
+  }
+
+  .preview-download-btn {
+    min-height: 42px;
+    margin-top: 7px;
+    padding: 10px 12px;
+    font-size: 0.82rem;
   }
 
   .preview-toolbar {
@@ -2015,6 +2155,11 @@ button {
   .swatch-tile {
     min-width: 0;
     padding: 8px 7px;
+  }
+
+  .controls-column,
+  .studio-card {
+    min-width: 0;
   }
 }
 
