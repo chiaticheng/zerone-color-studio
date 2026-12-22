@@ -58,7 +58,7 @@
 
   .preview-stage {
     min-height: 0;
-    aspect-ratio: 1.5 / 1;
+    aspect-ratio: 1.65 / 1;
   }
 
   .preview-stage canvas {
@@ -82,6 +82,15 @@
   .admin-swatch-row {
     grid-template-columns: 48px minmax(0, 1fr) 42px;
     gap: 5px;
+  }
+
+  .preview-card {
+    position: sticky;
+    top: 8px;
+    z-index: 4;
+    max-height: calc(100dvh - 16px);
+    overflow: auto;
+    overscroll-behavior: contain;
   }
 }
 
