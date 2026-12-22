@@ -88,9 +88,41 @@
     position: sticky;
     top: 8px;
     z-index: 4;
-    max-height: calc(100dvh - 16px);
-    overflow: auto;
-    overscroll-behavior: contain;
+    max-height: none;
+    overflow: visible;
+    padding: 10px;
+    background: #fff;
+    border: 2px solid #d7cabb;
+    box-shadow: 0 4px 14px rgba(30, 30, 34, 0.14);
+  }
+
+  .preview-stage {
+    aspect-ratio: 2.05 / 1;
+  }
+
+  .preview-stage canvas {
+    max-height: 190px;
+  }
+
+  .preview-caption {
+    margin: 7px 2px 5px;
+  }
+
+  .preview-color-codes {
+    max-height: 48px;
+    overflow: hidden;
+  }
+
+  .disclaimer {
+    display: none;
+  }
+
+  .preview-export-actions {
+    margin-top: 7px;
+  }
+
+  .preview-export-actions .primary-button {
+    min-height: 38px;
   }
 }
 
