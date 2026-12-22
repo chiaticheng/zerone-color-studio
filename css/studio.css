@@ -1988,9 +1988,8 @@ button {
   }
 
   .preview-card {
-    max-height: calc(100dvh - 74px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
+    overflow: visible;
+    touch-action: pan-y;
   }
 
   .preview-stage {
@@ -2079,10 +2078,14 @@ button {
   }
 
   .preview-card {
-    max-height: calc(100dvh - 70px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
+    overflow: visible;
+    touch-action: pan-y;
     padding: 8px;
+  }
+
+  .preview-stage,
+  #product-preview-canvas {
+    touch-action: pan-y;
   }
 
   .preview-meta-tag {
@@ -2094,8 +2097,8 @@ button {
   }
 
   .studio-preview-color-codes {
-    max-height: 88px;
-    overflow-y: auto;
+    max-height: none;
+    overflow: visible;
     margin-top: 7px;
     padding: 7px 8px;
   }
