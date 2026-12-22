@@ -85,9 +85,9 @@
   }
 
   .preview-card {
-    position: sticky;
-    top: 8px;
-    z-index: 4;
+    position: relative;
+    top: auto;
+    z-index: 1;
     max-height: none;
     overflow: visible;
     padding: 10px;
@@ -118,11 +118,16 @@
   }
 
   .preview-export-actions {
+    display: grid;
+    grid-template-columns: 1fr;
     margin-top: 7px;
   }
 
   .preview-export-actions .primary-button {
-    min-height: 38px;
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    font-size: 0.86rem;
   }
 }
 
