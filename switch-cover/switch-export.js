@@ -38,6 +38,44 @@
     return result;
   }
 
+  function updatePreviewColorCodes() {
+    const output = document.getElementById('preview-color-codes');
+    const plateButton = document.querySelector('#plate-swatches .swatch.selected');
+    const activeStyle = document.querySelector('.style-option.active');
+    const count = Math.max(1, Math.min(3, Number(activeStyle?.dataset.count) || 1));
+    if (!output || !plateButton) return;
+
+    const uniform = document.getElementById('lever-mode-uniform')?.classList.contains('active');
+    const selectedLever = document.querySelector('#lever-swatches .swatch.selected');
+    const leverCodes = uniform
+      ? Array(count).fill(selectedLever?.dataset.code)
+      : Array.from(document.querySelectorAll('#lever-targets .lever-target')).slice(0, count).map((target) => target.textContent.match(/#(\d+)/)?.[1]);
+    if (leverCodes.some((code) => !code)) return;
+
+    const palette = readPalette();
+    const items = [
+      { label: '飾板', code: plateButton.dataset.code },
+      ...leverCodes.map((code, index) => ({ label: `撥桿 ${index + 1}`, code }))
+    ];
+    output.innerHTML = items.map(({ label, code }) => {
+      const swatch = palette.get(code);
+      if (!swatch) return '';
+      return `<span class="preview-color-chip" title="#${swatch.code} ${swatch.name} ${swatch.nameZh}"><span class="preview-color-dot" style="background:${swatch.hex}"></span>${label} <strong>#${swatch.code}</strong></span>`;
+    }).join('');
+  }
+
+  function watchPreviewColors() {
+    updatePreviewColorCodes();
+    const observer = new MutationObserver(() => requestAnimationFrame(updatePreviewColorCodes));
+    ['plate-swatches', 'lever-swatches', 'lever-targets'].forEach((id) => {
+      const element = document.getElementById(id);
+      if (element) observer.observe(element, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    });
+    const styles = document.querySelector('.style-options');
+    if (styles) observer.observe(styles, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  }
+  watchPreviewColors();
+
   function drawColorCard(ctx, x, y, width, title, swatch) {
     roundRect(ctx, x, y, width, 142, 18);
     ctx.fillStyle = '#FFFFFF';
