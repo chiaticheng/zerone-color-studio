@@ -2081,6 +2081,9 @@ button {
     overflow: visible;
     touch-action: pan-y;
     padding: 8px;
+    background: #fff;
+    border: 2px solid #d7cabb;
+    box-shadow: 0 4px 14px rgba(30, 30, 34, 0.12);
   }
 
   .preview-stage,
