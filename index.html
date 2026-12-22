@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/studio.css?v=responsive-layout-1">
+  <link rel="stylesheet" href="css/studio.css?v=preview-download-colors-1">
 </head>
 <body>
   <!-- Top Studio Header -->
@@ -143,6 +143,11 @@
             <span id="preview-product-label" class="preview-meta-title">款式一 · 字首按鍵 + 名牌款</span>
             <span id="preview-asset-tag" class="preview-meta-tag">即時 2D 立體預覽</span>
           </div>
+          <div id="preview-color-codes" class="studio-preview-color-codes" aria-label="預覽配色色號"></div>
+          <button type="button" id="download-png-btn" class="btn-primary-action preview-download-btn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            <span>Download Preview PNG</span>
+          </button>
           <p class="preview-disclaimer">渲染圖為示意圖，顏色、字型與外型以實際商品為主。</p>
         </div>
       </section>
@@ -238,11 +243,6 @@
 
           <!-- Primary Export & Copy Actions -->
           <div class="export-actions">
-            <button type="button" id="download-png-btn" class="btn-primary-action">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-              <span>Download Preview PNG</span>
-            </button>
-
             <button type="button" id="copy-spec-btn" class="btn-secondary-action">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
               <span>Copy Specification</span>
