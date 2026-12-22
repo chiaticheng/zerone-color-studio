@@ -101,10 +101,10 @@
   }
 
   .preview-stage canvas {
-    width: 78%;
+    width: 88%;
     max-height: none;
     object-fit: contain;
-    transform: translateY(-12px);
+    transform: translateY(-10px);
   }
 
   .preview-caption {
