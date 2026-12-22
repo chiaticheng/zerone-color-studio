@@ -104,6 +104,7 @@
     width: 88%;
     max-height: none;
     object-fit: contain;
+    transform: translateY(-10px);
   }
 
   .preview-caption {
