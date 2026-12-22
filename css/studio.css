@@ -2058,7 +2058,7 @@ button {
   }
 
   .preview-stage {
-    height: min(58vw, 230px);
+    height: clamp(138px, 42vw, 178px);
     max-height: none;
     aspect-ratio: auto;
     border-radius: 13px;
