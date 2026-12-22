@@ -272,6 +272,7 @@
     catalogModeBadge: document.getElementById('catalog-mode-badge'),
     demoNoticeBar: document.getElementById('demo-notice-bar'),
     previewAssetTag: document.getElementById('preview-asset-tag'),
+    previewColorCodes: document.getElementById('preview-color-codes'),
     swatchCatalogTag: document.getElementById('swatch-catalog-tag'),
     productTabs: document.querySelectorAll('.product-tab'),
     previewStage: document.getElementById('preview-stage'),
@@ -836,6 +837,49 @@
     }
 
     els.specPlaintext.textContent = buildPlaintextSpec();
+    renderPreviewColorCodes();
+  }
+
+  function renderPreviewColorCodes() {
+    if (!els.previewColorCodes) return;
+    const prod = getActiveProduct();
+    const swatchesByCode = getSwatchesByCode();
+    const rows = [];
+    const addRow = (label, entries) => {
+      const uniqueCodes = new Set(entries.map((entry) => entry.code));
+      const compact = uniqueCodes.size === 1;
+      const items = compact
+        ? [{ code: entries[0]?.code, label: `#${entries[0]?.code} 統一` }]
+        : entries.map((entry) => ({ code: entry.code, label: `${entry.keyLabel} · #${entry.code}` }));
+      rows.push(`<div class="studio-preview-color-row"><strong class="studio-preview-color-label">${escapeHtml(label)}</strong><span class="studio-preview-color-values">${items.map((item) => {
+        const swatch = swatchesByCode[item.code] || config.swatches[0];
+        return `<span class="studio-preview-color-item"><span class="pill-swatch-dot" style="background:${swatch.hex}"></span>${escapeHtml(item.label)}</span>`;
+      }).join('')}</span></div>`);
+    };
+
+    if (prod.renderType === 'style1') {
+      const nameplate = swatchesByCode[state.selections[prod.id].nameplateText] || config.swatches[0];
+      rows.push(`<div class="studio-preview-color-row"><strong class="studio-preview-color-label">名牌文字</strong><span class="studio-preview-color-values"><span class="studio-preview-color-item"><span class="pill-swatch-dot" style="background:${nameplate.hex}"></span>#${nameplate.code}</span></span></div>`);
+    }
+
+    if (['style1', 'style2'].includes(prod.renderType)) {
+      const count = prod.renderType === 'style1'
+        ? (state.buttonCountByProduct[prod.id] || 1)
+        : getStyle2KeyTexts(prod.id).length;
+      const makeEntries = (selection, fallback) => Array.from({ length: count }, (_, index) => ({
+        keyLabel: `按鍵 ${index + 1}`,
+        code: selection[prod.id]?.[index] || state.selections[prod.id][fallback]
+      }));
+      addRow('底座', makeEntries(state.baseSelections, 'buttonShell'));
+      addRow('鍵帽', makeEntries(state.keySelections, 'buttonCap'));
+    } else {
+      getEditableControlLayers(prod).filter((layer) => !layer.fixedHex).forEach((layer) => {
+        const swatch = swatchesByCode[state.selections[prod.id][layer.id]] || config.swatches[0];
+        rows.push(`<div class="studio-preview-color-row"><strong class="studio-preview-color-label">${escapeHtml(layer.labelZh)}</strong><span class="studio-preview-color-values"><span class="studio-preview-color-item"><span class="pill-swatch-dot" style="background:${swatch.hex}"></span>#${swatch.code}</span></span></div>`);
+      });
+    }
+
+    els.previewColorCodes.innerHTML = `${rows.join('')}<span class="studio-preview-white-note">鍵帽文字：白色</span>`;
   }
 
   async function schedulePreviewRender() {
