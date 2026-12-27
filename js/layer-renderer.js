@@ -681,7 +681,7 @@
     const totalWidth = loopOverhang + count * unitSize + Math.max(0, count - 1) * gap;
     const firstCenter = (size - totalWidth) / 2 + loopOverhang + unitSize / 2;
     for (let index = 0; index < count; index++) {
-      const keyText = splitKeyTexts(buttonTexts[index] || firstChar)[0] || firstChar;
+      const keyText = (splitKeyTexts(buttonTexts[index] || firstChar)[0] || firstChar).toLocaleUpperCase();
       drawButtonUnit(ctx, {
         cx: firstCenter + index * (unitSize + gap),
         cy: 690 * scale,
@@ -704,7 +704,7 @@
     const scale = size / 1000;
     const getHex = (id, def) => (swatchesByCode[selections[id]] ? swatchesByCode[selections[id]].hex : def);
 
-    const chars = splitKeyTexts(text || 'JASON');
+    const chars = splitKeyTexts(text || 'JASON').map((char) => char.toLocaleUpperCase());
     const n = chars.length;
 
     const shellHex = getHex('buttonShell', '#E5BF9A');
