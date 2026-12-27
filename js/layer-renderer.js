@@ -421,6 +421,8 @@
       canvasSize = 1000
     } = opts;
 
+    const displayChar = String(char || '').toLocaleUpperCase();
+
     const shellTone = getTonePalette(shellHex);
     const capTone = getTonePalette(capHex);
 
@@ -530,18 +532,18 @@
     ctx.stroke();
 
     // Raised 3D-printed letter on keycap (large & chunky to match real clicker caps)
-    if (char) {
+    if (displayChar) {
       let fontSize = size * 0.49;
       ctx.save();
       ctx.font = `700 ${fontSize}px 'Fredoka', 'Outfit', 'Noto Sans TC', sans-serif`;
-      const measuredW = ctx.measureText(char).width;
+      const measuredW = ctx.measureText(displayChar).width;
       const maxCharW = plateauSize * 0.86;
       if (measuredW > maxCharW && measuredW > 0) {
         fontSize *= maxCharW / measuredW;
       }
       ctx.restore();
       const fontStr = `700 ${fontSize}px 'Fredoka', 'Outfit', 'Noto Sans TC', sans-serif`;
-      drawRaised3DText(ctx, char, cx, cy + plateauShiftY + size * 0.012, fontStr, textHex, Math.max(2, size * 0.015));
+      drawRaised3DText(ctx, displayChar, cx, cy + plateauShiftY + size * 0.012, fontStr, textHex, Math.max(2, size * 0.015));
     }
   }
 
