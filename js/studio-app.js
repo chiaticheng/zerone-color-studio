@@ -48,13 +48,13 @@
   }
 
   function firstKeyText(value) {
-    return splitKeyTexts(value)[0] || '';
+    return (splitKeyTexts(value)[0] || '').toLocaleUpperCase();
   }
 
   function getStyle2KeyTexts(productId) {
     const product = config.products[productId];
     const value = state.textByProduct[productId] || product?.textConfig.defaultText || '';
-    return splitKeyTexts(value);
+    return splitKeyTexts(value).map((char) => char.toLocaleUpperCase());
   }
 
   function escapeHtml(value) {
