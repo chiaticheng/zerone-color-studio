@@ -2,9 +2,8 @@
   const defaultSwatches = [
     ['01','Muted Blue','霧感藍','#608099'],['02','Pastel Periwinkle','粉彩長春花紫','#B8AFE8'],['03','Cotton White','棉花白','#F1EDE2'],['04','Emerald Green','翠綠色','#298F6A'],['05','Wood Brown','木質棕','#BC7C56'],
     ['06','Pastel Coral','粉彩珊瑚粉','#FD908B'],['07','Pastel Banana','粉彩香蕉黃','#FCDB4E'],['08','Pastel Beige','粉彩米色','#E0B89E'],['09','Muted Terracotta','霧感陶土橘','#CE6F5B'],['10','Pastel Peanut','粉彩花生棕','#CF9E7D'],
-    ['11','Army Beige','軍裝米色','#D0AE93'],['12','Wine Burgundy','葡萄酒紅','#864257'],['13','Pastel Peach','粉彩蜜桃色','#FEB684'],['14','Muted Mauve','霧感藕紫','#B887A4'],['15','Lavender Purple','薰衣草紫','#9879D7'],
-    ['16','Muted Teal','霧感藍綠','#5CA2A2'],['17','Sakura Pink','櫻花粉','#F8ADCB'],['18','Sky Blue','天空藍','#0CB0EF'],['19','Seafoam Green','海沫綠','#6FCFB4'],['20','Sapphire Blue','藍寶石藍','#0E64A1'],
-    ['21','Scarlet Red','猩紅','#DB2126'],['22','Mandarin Orange','橘橙','#FB9028'],['23','Desert Brown','沙漠棕','#E5BF9A'],['24','Lemon Yellow','檸檬黃','#FED41D'],['25','Ice Blue','冰藍','#87D8F5']
+    ['11','Wine Burgundy','葡萄酒紅','#864257'],['12','Pastel Peach','粉彩蜜桃色','#FEB684'],['13','Muted Mauve','霧感藕紫','#B887A4'],['14','Lavender Purple','薰衣草紫','#9879D7'],['15','Muted Teal','霧感藍綠','#5CA2A2'],
+    ['16','Sakura Pink','櫻花粉','#F8ADCB'],['17','Sky Blue','天空藍','#0CB0EF'],['18','Seafoam Green','海沫綠','#6FCFB4'],['19','Sapphire Blue','寶石藍','#0E64A1'],['20','Mandarin Orange','橘橙','#FB9028'],['21','Ice Blue','冰藍','#87D8F5']
   ].map(([code,name,nameZh,hex])=>({code,name,nameZh,hex}));
   const STORAGE_KEY='zerone-switch-cover-settings-v1';
   const saved=(()=>{try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||'null')}catch{return null}})()||{};
@@ -85,7 +84,7 @@
   }
   function renderPreview(){drawProduct(productCanvas.getContext('2d'),productCanvas.width,productCanvas.height,false);$('preview-title').textContent=design.count===1?'單撥桿開關飾板':design.count===2?'雙撥桿開關飾板':'三撥桿開關飾板'}
   function renderSwatches(targetId, selected, onSelect){
-    $(targetId).innerHTML=swatches.map(s=>`<button type="button" class="swatch${s.code===selected?' selected':''}" data-code="${s.code}" aria-pressed="${s.code===selected}" title="${esc(s.name)} ${esc(s.nameZh)}"><span class="swatch-dot" style="background:${s.hex}"></span><span class="swatch-info"><span class="swatch-code">#${s.code}</span><span class="swatch-name">${esc(s.name)}</span></span></button>`).join('');
+    $(targetId).innerHTML=swatches.map(s=>`<button type="button" class="swatch${s.code===selected?' selected':''}" data-code="${s.code}" aria-pressed="${s.code===selected}" title="${esc(s.name)} ${esc(s.nameZh)}"><span class="swatch-dot" style="background:${s.hex}"></span><span class="swatch-info"><span class="swatch-code">#${s.code}</span><span class="swatch-name">${esc(s.name)}</span><span class="swatch-name-zh">${esc(s.nameZh)}</span></span></button>`).join('');
     $(targetId).querySelectorAll('.swatch').forEach(btn=>btn.addEventListener('click',()=>onSelect(btn.dataset.code)));
   }
   function render(){
@@ -105,16 +104,30 @@
     $('lever-targets').querySelectorAll('.lever-target').forEach(b=>b.addEventListener('click',()=>{design.activeLever=Number(b.dataset.index);render()}));
     renderSwatches('lever-swatches',design.leverMode==='uniform'?design.levers[0]:active.code,code=>{if(design.leverMode==='uniform')design.levers=Array(3).fill(code);else design.levers[design.activeLever]=code;render()});
     $('spec').innerHTML=`<strong>飾板底色：</strong>${esc(label(design.plate))}<br><strong>撥桿：</strong>${design.levers.slice(0,design.count).map((c,i)=>`#${String(i+1).padStart(2,'0')} ${esc(label(c))}`).join('　')}`;
+    $('preview-color-codes').innerHTML=[{label:'飾板',code:design.plate},...design.levers.slice(0,design.count).map((code,index)=>({label:`撥桿 ${index+1}`,code}))].map(item=>{const swatch=byCode()[item.code]||swatches[0];return `<span class="preview-color-chip" title="${esc(label(item.code))}"><span class="preview-color-dot" style="background:${swatch.hex}"></span>${item.label} <strong>#${swatch.code}</strong></span>`}).join('');
   }
   function notify(text){const el=$('toast');el.textContent=text;el.classList.add('show');clearTimeout(notify.timer);notify.timer=setTimeout(()=>el.classList.remove('show'),1900)}
   function specText(){return ['[ZERONE Switch Cover Studio]','款式：'+$('preview-title').textContent,'飾板底色：'+label(design.plate),...design.levers.slice(0,design.count).map((c,i)=>`撥桿 ${i+1}：${label(c)}`)].join('\n')}
+  function drawExportColorCard(ctx,x,y,w,h,title,swatch){
+    roundedPath(ctx,x,y,w,h,18);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle='#eee3d4';ctx.lineWidth=2;ctx.stroke();
+    ctx.textAlign='left';ctx.fillStyle='#827b73';ctx.font="700 19px 'Outfit','Noto Sans TC',sans-serif";ctx.fillText(title,x+20,y+32);
+    ctx.beginPath();ctx.arc(x+39,y+82,20,0,Math.PI*2);ctx.fillStyle=swatch.hex;ctx.fill();ctx.strokeStyle='rgba(32,32,36,.16)';ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle='#202024';ctx.font="800 20px 'Outfit','Noto Sans TC',sans-serif";ctx.fillText(`#${swatch.code} ${swatch.name}`,x+70,y+78);
+    ctx.fillStyle='#827b73';ctx.font="500 17px 'Outfit','Noto Sans TC',sans-serif";ctx.fillText(swatch.nameZh||'',x+70,y+105);
+  }
   document.querySelectorAll('.style-option').forEach(b=>b.addEventListener('click',()=>{design.count=Number(b.dataset.count);design.activeLever=Math.min(design.activeLever,design.count-1);render()}));
   $('reset').addEventListener('click',()=>{design={count:1,plate:defaults.plate,levers:Array(3).fill(defaults.lever),activeLever:0,leverMode:'uniform'};render();notify('已恢復預設配色')});
   $('lever-mode-uniform').addEventListener('click',()=>{if(design.leverMode==='individual')design.levers=Array(3).fill(design.levers[design.activeLever]);design.leverMode='uniform';design.activeLever=0;render()});
   $('lever-mode-individual').addEventListener('click',()=>{design.leverMode='individual';design.activeLever=0;render()});
   $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(specText());notify('配色規格已複製')}catch{notify('瀏覽器未允許複製，請手動選取規格')}});
   $('download').addEventListener('click',()=>{
-    const canvas=document.createElement('canvas');canvas.width=1600;canvas.height=992;drawProduct(canvas.getContext('2d'),canvas.width,canvas.height,true);
+    const preview=document.createElement('canvas');preview.width=1600;preview.height=992;drawProduct(preview.getContext('2d'),preview.width,preview.height,true);
+    const canvas=document.createElement('canvas');canvas.width=1600;canvas.height=1240;const ctx=canvas.getContext('2d');ctx.fillStyle='#faf7f2';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(preview,0,0);
+    ctx.textAlign='left';ctx.fillStyle='#202024';ctx.font="800 27px 'Outfit','Noto Sans TC',sans-serif";ctx.fillText('配色色票 COLOR SPECIFICATION',48,1038);
+    ctx.textAlign='right';ctx.fillStyle='#827b73';ctx.font="500 15px 'Outfit','Noto Sans TC',sans-serif";ctx.fillText('PANCHROMA MATTE PLA',canvas.width-48,1037);ctx.fillText(`${swatches.length} 色`,canvas.width-48,1058);
+    const colors=byCode(),items=[{title:'飾板底色',code:design.plate},...design.levers.slice(0,design.count).map((code,index)=>({title:`撥桿 ${index+1}`,code}))];
+    const margin=48,gap=14,cardY=1068,cardH=142,cardW=(canvas.width-margin*2-gap*(items.length-1))/items.length;
+    items.forEach((item,index)=>drawExportColorCard(ctx,margin+index*(cardW+gap),cardY,cardW,cardH,item.title,colors[item.code]||swatches[0]));
     const a=document.createElement('a');a.download=`zerone-switch-${design.count}-lever.png`;a.href=canvas.toDataURL('image/png');a.click();
   });
   function renderAdmin(){
