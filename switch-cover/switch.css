@@ -161,3 +161,5 @@
 /* Refined bilingual swatch typography */
 .swatch-info{gap:2px;line-height:1.18}.swatch-code{font-size:.66rem;letter-spacing:.01em}.swatch-name{font-size:.62rem;white-space:normal}.swatch-name-zh{font-size:.62rem;line-height:1.2;color:var(--muted)}@media(max-width:600px){.swatch-code{font-size:.64rem}.swatch-name,.swatch-name-zh{font-size:.58rem}}
 
+.swatch-name-zh{font-size:.52rem;line-height:1.15}@media(max-width:600px){.swatch-name-zh{font-size:.5rem}}
+
